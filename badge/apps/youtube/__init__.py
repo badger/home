@@ -151,11 +151,12 @@ def failed(error):
 
 
 def completed():
-    global videos, index, slide_at, next_feed, photo_id, photo, status
+    global videos, index, slide_at, next_feed, next_clock, photo_id, photo, status
     temp = download_file + ".tmp"
     if download_kind == "clock":
         machine.RTC().datetime(read_clock(temp))
         os.remove(temp)
+        next_clock = badge.ticks + REFRESH_MS
         errors.pop("clock", None)
         retry_delays.pop("clock", None)
     elif download_kind == "feed":
