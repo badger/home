@@ -58,8 +58,6 @@ if not isinstance(score.get("best"), int):
 
 
 PIN_SQUARE = "GPIO10"
-PIN_DOWN = "GPIO6)"
-PIN_UP = "GPIO11"
 PIN_RIGHT_PILL = "GPIO22"
 
 
@@ -71,28 +69,24 @@ def flipped():
 
 
 def read_inputs():
-    # Raw switch pins identify the button; logical actions may be echoed
-    # alongside them, so a pin press takes priority for that frame.
+    # Directions and Circle use the firmware's orientation-aware logical
+    # actions. Only GPIO10 (Enter) and GPIO22 (right pill) are read as raw
+    # pins, since the logical actions can't tell them from their neighbors.
     pins = " ".join(str(p) for p in badge.pressed())
-    held_pins = " ".join(str(p) for p in badge.held())
     square = PIN_SQUARE in pins
-    up = PIN_UP in pins
-    down = PIN_DOWN in pins or "GPIO6," in pins
-    switch = square or up or down
     # The enter key and the diamond touch pad share GPIO10: upright it rotates
     # clockwise, upside down counter-clockwise.
-    key = square or (not switch and badge.pressed(BUTTON_SELECT))
-    back = not switch and badge.pressed(BUTTON_BACK)
+    key = square or bool(badge.pressed(BUTTON_SELECT))
+    back = bool(badge.pressed(BUTTON_BACK))
     turn = flipped()
     usr = PIN_RIGHT_PILL in pins
     other = not usr and bool(badge.pressed(BUTTON_MENU))
     return {
         "rotate": back or (key and not turn),
         "ccw": key and turn,
-        "drop": up
-        or (not switch and badge.pressed(BUTTON_UP)),
+        "drop": bool(badge.pressed(BUTTON_UP)),
         "start": key or back,
-        "soft": (badge.held(BUTTON_DOWN) or "GPIO6," in held_pins) and not square,
+        "soft": bool(badge.held(BUTTON_DOWN)) and not square,
         # Upside down the two pills trade places, so swap their jobs to keep
         # pause on the pill that is physically on the right.
         "pause": other if turn else usr,
