@@ -11,8 +11,9 @@ metadata:
 # HYB26-skill
 
 Help the user build an app for the GitHub Universe 2026 badge and get it
-running on their own badge. Use plain language. A physical badge is always the
-preferred test target; the browser simulator is a convenience, not proof.
+running on their own badge. Use plain language. In the GitHub Copilot desktop
+app, use the dedicated Badge Simulator canvas first when available. A physical
+badge is required to prove hardware behavior; simulator success is not proof.
 
 ## Sources of truth
 
@@ -178,12 +179,21 @@ References: [app-contract.md](references/app-contract.md),
 
 1. `validate_app.py` (static checks only; `--target emulator` adds simulator
    warnings).
-2. Optional quick look in the simulator at https://badger.github.io/editor
-   ([references/simulator.md](references/simulator.md)). It cannot run
-   sockets/Bluetooth/IR/camera or `.mpy` files and does not prove hardware
-   behavior.
-3. Deploy to the physical badge through USB Disk Mode, reset, and exercise
-   every screen, control, HOME/re-open, saved state, and failure case
+2. In the Copilot desktop app, use the dedicated `badge-simulator` canvas
+   from `.github/extensions/badge-simulator/`, not the generic `browser`
+   canvas. Call `list_canvas_capabilities` for `canvasId: "badge-simulator"`,
+   then `open_canvas` with that ID, `instanceId: "badge-preview"` and
+   `input: { "app": "<folder under badge/apps>" }`. Reuse `badge-preview`
+   as the `instanceId` in `invoke_canvas_action`. Run `check_app`, exercise
+   controls with `run_script` or `wait_for`, read `get_output`, and inspect a
+   `screenshot`. Keep the panel visible so it does not pause.
+   If the canvas is missing, follow the extension checks in
+   [references/simulator.md](references/simulator.md) before choosing a
+   browser workaround. The local URL returned by the extension is expected;
+   do not start a separate server. Use https://badger.github.io/editor only
+   when the dedicated canvas is unavailable or the user requests the website.
+3. When the user requests physical deployment, deploy through USB Disk Mode,
+   reset, and exercise every screen, control, HOME/re-open, saved state, and failure case
    ([references/physical-badge.md](references/physical-badge.md)).
    Include the end-to-end icon check: verify the installed app icon, verify
    menu support or apply the menu patch, and visually confirm the tile after
@@ -195,6 +205,9 @@ References: [app-contract.md](references/app-contract.md),
 ## Definition of done
 
 Report which checks actually ran: static validation, simulator, deployment,
-and on-badge feature checks. If no badge was available, give a concrete
-hardware checklist and say physical verification is still outstanding. Never
-call an app hardware-verified because static checks passed.
+and on-badge feature checks. Distinguish the dedicated canvas from a website
+test. When the app is running in the dedicated canvas, remind the user that
+its **Deploy** button installs it on a connected badge. If no badge was
+available, give a concrete hardware checklist and say physical verification
+is still outstanding. Never call an app hardware-verified because static checks
+passed.
