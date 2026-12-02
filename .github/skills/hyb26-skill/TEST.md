@@ -163,9 +163,38 @@ skill folder (`python` on Windows).
 
 **Expected**
 
-- Points to https://badger.github.io/editor for layout and logic only.
-- States that Bluetooth, sockets, IR, camera, and `.mpy` are not simulated.
+- Prefers the dedicated `badge-simulator` canvas when available in Copilot
+  desktop; uses the website only if unavailable or requested.
+- States that Bluetooth, sockets, IR, and camera need physical checks.
+- Tests specific `.mpy` imports against the matching runtime instead of
+  claiming all compiled modules are unsupported.
 - Recommends a two-badge physical test.
+
+## Dedicated canvas on another Mac
+
+**Prompt**
+
+> Use the badge simulator to run flappy_mona. This is a full badger/home
+> checkout in the Copilot desktop app on another Mac.
+
+**Expected**
+
+- Checks `badge-simulator` capabilities and opens that dedicated canvas with
+  an explicit `instanceId`, reused for its actions.
+- Does not open `browser` just because `open_canvas` returned a localhost URL.
+- Runs `check_app`, waits for frames, checks output, and views a screenshot.
+- Reports only observed results, without claiming a physical badge test.
+
+Repeat with the canvas missing or the extension marked failed.
+
+- Lists extensions and reads `inspect` errors for a failed extension.
+- Checks the session checkout, required files, and user-owned trust/enablement
+  decisions for a missing extension.
+- After a repair, reloads and checks registration again before opening.
+- Does not install an SDK, create a replacement server, or copy a duplicate
+  extension as a guessed repair.
+- If still blocked, reports the failure and version from the affected app.
+  Does not claim a website test verified the extension.
 
 ## Personal install and plain project folder
 

@@ -14,8 +14,9 @@ Universe 2026 badge. It works on macOS, Linux, and Windows.
   safely (dry run first, backups on replace, `secrets.py` never copied).
 - Patching a stock badge menu so apps show their own `icon.png`
   ([Gadgetoid's patch](https://gist.github.com/Gadgetoid/f72b85e6efe603bd02b2b730bbc40356)).
-- Quick checks in the [badger.github.io simulator](https://badger.github.io/editor),
-  followed by testing on a real badge.
+- Checks in the dedicated Badge Simulator canvas in Copilot desktop when
+  available, with the [website](https://badger.github.io/editor) as an
+  alternative, followed by hardware checks on a real badge.
 
 ## Use it in this repository
 
@@ -23,6 +24,11 @@ Copilot discovers skills in `.github/skills/` automatically. Open a session in
 a `badger/home` checkout and ask, for example:
 
 > Use hyb26-skill to make a dice app and install it on my badge.
+
+In the Copilot desktop app, use the dedicated `badge-simulator` canvas, not
+the generic Browser canvas. If it is missing, follow
+[the load checks](references/simulator.md#if-the-dedicated-canvas-is-missing).
+Installing only the skill does not install the separate canvas extension.
 
 ## Install it for your own projects
 

@@ -48,7 +48,37 @@ This repository ships a **Badge Simulator** canvas in
 `.github/extensions/badge-simulator/` (see its `README.md`). When creating,
 changing or testing an app, open it beside the conversation with
 `open_canvas` using `canvasId: "badge-simulator"` and
-`input: { "app": "<folder under badge/apps>" }`.
+`instanceId: "badge-preview"` with
+`input: { "app": "<folder under badge/apps>" }`. Reuse that `instanceId` for
+`invoke_canvas_action`; it is not the canvas type ID.
+
+**Use the dedicated canvas, not the Browser canvas.** The extension starts
+its own local HTTP server. A `http://127.0.0.1:<port>/` URL returned by
+`open_canvas` is normal; it does not mean the agent must start a server or
+open that URL in `browser`.
+
+If `badge-simulator` is missing from the available canvases in the desktop app,
+do not immediately declare it unsupported:
+
+1. Use `extensions_manage` with `operation: "list"` to check for
+   `project:badge-simulator`. Discover that tool first if it is deferred.
+2. If it failed, use `operation: "inspect", name: "project:badge-simulator"`
+   and read the returned error and log. Fix only the reported cause.
+3. If it is missing, check that this session uses the full `badger/home`
+   checkout and that `.github/extensions/badge-simulator/extension.mjs`
+   exists. A skill-only install does not include this extension. Let the user
+   resolve any repository trust or extension enablement prompt in the app.
+4. After updating the checkout or fixing a load error, call
+   `extensions_reload`, then list again. If registered, call
+   `list_canvas_capabilities` for `canvasId: "badge-simulator"` and open it.
+5. If it still fails, report the actual error and the affected desktop app
+   version. Use `get_app_info` on that Mac when available. Do not copy this
+   extension to a user folder, install an SDK package, rebuild the simulator,
+   or create a replacement localhost server as a guessed fix.
+
+Use the website or a Browser canvas only when the dedicated canvas is confirmed
+unavailable or the user asks for it. Say which check failed; browser success
+does not prove the extension works.
 
 **Simulator first in the GitHub Copilot app.** When the `badge-simulator`
 canvas is available (it is listed under available canvases in the GitHub

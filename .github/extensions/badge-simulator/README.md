@@ -2,8 +2,10 @@
 
 A [GitHub Copilot app](https://docs.github.com/copilot) canvas that runs a
 Universe 2026 app from `badge/apps/<app>` on the 3D badge simulator from
-[badger.github.io](https://badger.github.io). It is a project extension, so
-Copilot loads it automatically for anyone who clones this repository.
+[badger.github.io](https://badger.github.io). It is a project extension,
+discovered when a supported Copilot desktop app opens a session in this
+repository with project extensions enabled and any required trust approved.
+Cloning the repository alone does not prove the extension loaded.
 
 - **Live reload**: the canvas watches `badge/apps/<app>` and reruns the app
   whenever a file changes, so it always shows the latest code.
@@ -27,8 +29,16 @@ Copilot loads it automatically for anyone who clones this repository.
 
 Ask Copilot to "open the Badge Simulator for flappy_mona", or have the agent
 call `open_canvas` with `canvasId: "badge-simulator"` and
-`input: { "app": "<folder under badge/apps>" }`. You can also choose an app
-from the drop-down in the canvas.
+`instanceId: "badge-preview"`, plus
+`input: { "app": "<folder under badge/apps>" }`. First call
+`list_canvas_capabilities` with `canvasId: "badge-simulator"` to read the
+supported inputs. Use the same `instanceId: "badge-preview"` in every
+`invoke_canvas_action` call. You can also choose an app from the drop-down.
+
+This is the dedicated **Badge Simulator** canvas, not `browser`.
+`open_canvas` returns a local HTTP URL because the extension serves its own
+page. That is normal. Do not start a second server or open the returned URL in
+a Browser canvas as a substitute.
 
 The repository's Copilot instructions make the simulator the default: when
 you ask Copilot to build, run or deploy an app, it opens the app here first,
@@ -66,6 +76,46 @@ reported capture duration and GIF timing.
 
 The simulator approximates the badge firmware, so test on real hardware before
 you open a pull request.
+
+## Setup on another Mac and load failures
+
+Open a project session in the full `badger/home` checkout, not just a folder
+containing a copy of the skill. Keep this entire extension folder, including
+`media.mjs`, `web/` and `src/`. Installing `hyb26-skill` alone does not install
+the canvas extension. No separate SDK install or simulator build is needed
+to use the committed extension.
+
+If the agent says the canvas is unavailable:
+
+1. Discover `extensions_manage` if deferred and call `operation: "list"`.
+   Look for `project:badge-simulator`; do not infer availability from the
+   files alone.
+2. For a failed extension, call
+   `operation: "inspect", name: "project:badge-simulator"` and read its error
+   and log. Fix the reported cause, not a guessed one.
+3. For a missing extension, confirm the session checkout contains
+   `.github/extensions/badge-simulator/extension.mjs`. Resolve any repository
+   trust or extension enablement prompt in the app. The agent cannot approve
+   trust for the user.
+4. After updating the checkout or fixing a load error, call
+   `extensions_reload`, then list again. If it loaded, call
+   `list_canvas_capabilities` and open the dedicated canvas as above.
+5. If it still fails, record the affected desktop app version with
+   `get_app_info` on that Mac, the extension status, and the error from
+   `inspect`. A version reported by a different Mac is not evidence.
+
+Do not run `node extension.mjs` as a startup test: the Copilot host supplies
+the SDK and session connection. Do not copy the extension into the user's
+extensions folder as a repair; project and user copies can both load and make
+the canvas ID ambiguous. If both already exist, inspect their full IDs and
+pass the intended `extensionId` to canvas discovery/open calls.
+
+If the extension loaded but its panel fails, use `get_output` to separate a
+runtime download failure, paused panel, or Python app error from a load error.
+The first run needs access to the pinned files on `raw.githubusercontent.com`;
+later runs use the cache described below. Report the actual failure before
+offering the website as an alternative. A Browser canvas workaround does not
+prove the dedicated extension works.
 
 ## How it works
 
