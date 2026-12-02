@@ -13,8 +13,9 @@ every 10 lines.
 - ENTER key / diamond pad (they share one signal): rotate clockwise when upright, counter-clockwise when upside down
 - UP: hard drop
 - DOWN: soft drop (bonus points)
-- Right pill button: start / pause
+- Right pill button: pause (the pill on your right in either orientation)
 - Left pill button: toggle the NEXT piece display
+- Any pill or ENTER: start, and play again from the game over screen
 - HOME: return to the menu
 
 Your best score is saved.

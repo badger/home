@@ -84,6 +84,8 @@ def read_inputs():
     key = square or (not switch and badge.pressed(BUTTON_SELECT))
     back = not switch and badge.pressed(BUTTON_BACK)
     turn = flipped()
+    usr = PIN_RIGHT_PILL in pins
+    other = not usr and bool(badge.pressed(BUTTON_MENU))
     return {
         "rotate": back or (key and not turn),
         "ccw": key and turn,
@@ -91,8 +93,11 @@ def read_inputs():
         or (not switch and badge.pressed(BUTTON_UP)),
         "start": key or back,
         "soft": (badge.held(BUTTON_DOWN) or "GPIO6," in held_pins) and not square,
-        "pause": PIN_RIGHT_PILL in pins,
-        "select": badge.pressed(BUTTON_MENU),
+        # Upside down the two pills trade places, so swap their jobs to keep
+        # pause on the pill that is physically on the right.
+        "pause": other if turn else usr,
+        "select": usr if turn else other,
+        "pill": usr or other,
     }
 
 
@@ -431,7 +436,7 @@ def update():
     game.draw()
 
     blink = int(badge.ticks / 500) % 2
-    confirm = inp["select"] or inp["pause"]
+    confirm = inp["pill"]
     if game.mode == Game.TITLE:
         screen.pen = BG
         screen.rectangle(screen.clip)
@@ -464,9 +469,9 @@ def update():
         screen.pen = SHADE
         screen.rectangle(screen.clip)
         overlay(("GAME OVER", "Score %d" % game.score,
-                 "Best %d" % score["best"], "Right pill: again"), 26)
-        if confirm:
-            game.mode = Game.TITLE
+                 "Best %d" % score["best"], "Pill or Enter to start"), 26)
+        if confirm or inp["start"]:
+            game.start()
 
 
 run(update)
