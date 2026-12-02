@@ -87,10 +87,10 @@ def read_inputs():
         "drop": bool(badge.pressed(BUTTON_UP)),
         "start": key or back,
         "soft": bool(badge.held(BUTTON_DOWN)) and not square,
-        # Upside down the two pills trade places, so swap their jobs to keep
-        # pause on the pill that is physically on the right.
-        "pause": other if turn else usr,
-        "select": usr if turn else other,
+        # GPIO22 is the physical left pill, and the pills trade places when
+        # the badge is upside down. Pause stays on the pill on the right.
+        "pause": usr if turn else other,
+        "select": other if turn else usr,
         "pill": usr or other,
     }
 
