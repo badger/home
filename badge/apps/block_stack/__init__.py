@@ -218,7 +218,8 @@ class Game:
             State.save("block_stack", score)
 
     def interval(self):
-        return max(60, 700 - (self.level - 1) * 60)
+        level = min(self.level, 4) if self.bot else self.level
+        return max(60, 700 - (level - 1) * 60)
 
     def update(self, dt, inp):
         direction = 0
@@ -433,10 +434,10 @@ def overlay(lines, top):
         centered(text, top + 20 + 12 * i)
 
 
-ACT_MS = 70
+ACT_MS = 190
 RESTART_MS = 3000
 EMPTY_ROW = [-1] * W
-bot = {"serial": -1, "rot": 0, "px": 0, "acc": 0, "wait": 0}
+bot = {"serial": -1, "rot": 0, "px": 0, "acc": 0, "wait": 0, "style": 0}
 info = {"lines": None}
 
 
@@ -510,8 +511,11 @@ def bot_update(dt):
     if bot["serial"] != g.serial:
         bot["serial"] = g.serial
         bot["rot"], bot["px"] = plan_piece()
-        bot["acc"] = 0
+        bot["acc"] = -random.randint(0, 350)
         bot["wait"] = 0
+        # Mostly gravity, sometimes a soft drop, rarely a hard drop.
+        r = random.random()
+        bot["style"] = 2 if r < 0.2 else 1 if r < 0.6 else 0
     bot["acc"] += dt
     while bot["acc"] >= ACT_MS and g.mode == Game.PLAY:
         bot["acc"] -= ACT_MS
@@ -521,14 +525,15 @@ def bot_update(dt):
         elif g.px != bot["px"]:
             if not g.try_move(1 if g.px < bot["px"] else -1, 0):
                 bot["px"] = g.px
-        else:
+        elif bot["style"] == 2:
             d = g.drop_distance()
             g.py += d
             g.score += 2 * d
             g.lock()
             return
     if g.mode == Game.PLAY:
-        g.gravity(dt, False)
+        placed = g.px == bot["px"] and bot["rot"] == 0
+        g.gravity(dt, placed and bot["style"] == 1)
 
 
 def setting(key):
@@ -601,10 +606,15 @@ def draw_profile():
             if part:
                 f = name_font(part, width)
                 rows.append((part, f, WHITE, 17 if f is big else 12))
-        for text in wrap(jobtitle, small, width, 2):
-            rows.append((text, small, WHITE, 12))
-        for text in wrap(company, small, width, 2):
-            rows.append((text, small, DIM, 12))
+        for text, pen in ((jobtitle, WHITE), (company, DIM)):
+            lines = wrap(text, small, width, 2) if text else []
+            if len(lines) == 1:
+                f = name_font(lines[0], width)
+                f = small if f is big else f
+                rows.append((lines[0], f, pen, 12))
+            else:
+                for line in lines:
+                    rows.append((line, small, pen, 12))
         if tag:
             rows.append((tag, small, DIM, 12))
     height = sum(r[3] for r in rows)
