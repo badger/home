@@ -57,6 +57,22 @@ def restore():
     badge.mode(LORES | VSYNC)
 
 
+OPPOSITE = {
+    BUTTON_LEFT: BUTTON_RIGHT,
+    BUTTON_RIGHT: BUTTON_LEFT,
+    BUTTON_UP: BUTTON_DOWN,
+    BUTTON_DOWN: BUTTON_UP,
+}
+
+
+def direction_pressed(direction):
+    # Only the physical switches need reversing. The pad follows the display.
+    pad = getattr(badge, "pad", None)
+    if pad is None or not badge.upside_down():
+        return badge.pressed(direction)
+    return pad.pressed(direction) or badge.buttons.pressed(OPPOSITE[direction])
+
+
 def update():
     global fade, opening, viewer, celebration
 
@@ -88,22 +104,22 @@ def update():
         if viewer.done:
             viewer = None
     elif picker is not None and picker.is_open:
-        if badge.pressed(BUTTON_RIGHT):
+        if direction_pressed(BUTTON_RIGHT):
             picker.move(1)
-        if badge.pressed(BUTTON_LEFT):
+        if direction_pressed(BUTTON_LEFT):
             picker.move(-1)
         if badge.pressed(BUTTON_SELECT) and picker.choose():
             picker.close()
-        if badge.pressed(BUTTON_BACK) or badge.pressed(BUTTON_UP):
+        if badge.pressed(BUTTON_BACK) or direction_pressed(BUTTON_UP):
             picker.close()
     else:
-        if badge.pressed(BUTTON_RIGHT):
+        if direction_pressed(BUTTON_RIGHT):
             apps.move(1)
-        if badge.pressed(BUTTON_LEFT):
+        if direction_pressed(BUTTON_LEFT):
             apps.move(-1)
-        if badge.pressed(BUTTON_DOWN):
+        if direction_pressed(BUTTON_DOWN):
             apps.move_vertical(1)
-        if badge.pressed(BUTTON_UP):
+        if direction_pressed(BUTTON_UP):
             apps.move_vertical(-1)
 
         if badge.pressed(BUTTON_SELECT):
