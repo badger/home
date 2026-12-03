@@ -594,13 +594,20 @@ def wrap(text, f, width, limit):
     return lines[:limit]
 
 
-def fit_font(text, width, allow_big=False):
-    names = [getattr(font, n) for n in FIT_FONTS if hasattr(font, n)]
-    for f in ([big] if allow_big else []) + names:
+FONT_H = {"ziplock": 16, "nope": 11, "sins": 9, "teatime": 8, "loser": 7}
+ACCENT = color.rgb(96, 165, 250)
+
+
+def fit_lines(text, width, names, limit=1):
+    # Largest font that holds the text on one line; wrap only as a last resort.
+    for n in names:
+        f = getattr(font, n)
         screen.font = f
         if screen.measure_text(text)[0] <= width:
-            return f
-    return f
+            return [(text, f, FONT_H[n])]
+    n = names[-1]
+    f = getattr(font, n)
+    return [(t, f, FONT_H[n]) for t in wrap(text, f, width, limit)]
 
 
 def draw_profile():
@@ -609,35 +616,45 @@ def draw_profile():
     name, jobtitle, company, tag = info["lines"]
     x0 = game.bx + W * CELL + 12
     width = screen.width - 8 - x0
-    cx = x0 + width // 2
-    rows = []
+    SMALLS = ("sins", "teatime", "loser")
+    TINY = ("teatime", "loser")
+    top = ("ziplock", "nope", "sins", "teatime", "loser")
+    rows = []  # (text, font, pen, height, gap above)
     if not (name or jobtitle or company or tag):
         for text in ("Add to secrets.py:", "CONTACT_NAME", "CONTACT_TITLE",
                      "CONTACT_COMPANY"):
-            rows.append((text, fit_font(text, width), DIM))
+            for t, f, h in fit_lines(text, width, SMALLS):
+                rows.append((t, f, DIM, h, 4))
     else:
         words = name.split()
         parts = [words[0], " ".join(words[1:])] if len(words) > 1 else words
         for part in parts:
             if part:
-                rows.append((part, fit_font(part, width, True), WHITE))
+                for t, f, h in fit_lines(part, width, top):
+                    rows.append((t, f, WHITE, h, 2))
+        first = True
         for text, pen in ((jobtitle, WHITE), (company, DIM)):
-            for line in wrap(text, small, width, 2) if text else []:
-                rows.append((line, fit_font(line, width), pen))
-        if tag:
-            rows.append((tag, fit_font(tag, width), DIM))
-    rows = [(t, f, pen, 17 if f is big else 12) for t, f, pen in rows]
-    height = sum(r[3] for r in rows)
-    y = max(6, (screen.height - 8 - height) // 2)
-    for text, f, pen, step in rows:
+            for t, f, h in fit_lines(text, width, SMALLS, 2) if text else []:
+                rows.append((t, f, pen, h, 11 if first else 5))
+                first = False
+    y = max(6, (screen.height - 24 - sum(r[3] + r[4] for r in rows)) // 2)
+    for text, f, pen, h, gap in rows:
+        y += gap
+        if gap == 11:
+            screen.pen = ACCENT
+            screen.rectangle(rect(x0, y - 6, 18, 2))
         screen.font = f
         screen.pen = pen
-        screen.text(text, cx - screen.measure_text(text)[0] // 2, y)
-        y += step
-    screen.font = small
+        screen.text(text, x0, y)
+        y += h
     screen.pen = DIM
-    tail = "Score %d" % game.score
-    screen.text(tail, cx - screen.measure_text(tail)[0] // 2, 104)
+    score = str(game.score)
+    base = fit_lines(tag, width - 30, TINY)[0] if tag else None
+    if base:
+        screen.font = base[1]
+        screen.text(base[0], x0, 104)
+    screen.font = getattr(font, "teatime")
+    screen.text(score, x0 + width - screen.measure_text(score)[0], 104)
     if game.mode == Game.OVER:
         screen.pen = SHADE
         screen.rectangle(rect(game.bx - 2, BY - 2, W * CELL + 4, H * CELL + 4))
