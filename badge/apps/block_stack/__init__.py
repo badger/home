@@ -610,6 +610,11 @@ def fit_lines(text, width, names, limit=1):
     return [(t, f, FONT_H[n]) for t in wrap(text, f, width, limit)]
 
 
+def measure(text, f):
+    screen.font = f
+    return screen.measure_text(text)[0]
+
+
 def draw_profile():
     if info["lines"] is None:
         info["lines"] = load_profile()
@@ -649,12 +654,24 @@ def draw_profile():
         y += h
     screen.pen = DIM
     score = str(game.score)
-    base = fit_lines(tag, width - 30, TINY)[0] if tag else None
-    if base:
-        screen.font = base[1]
-        screen.text(base[0], x0, 104)
-    screen.font = getattr(font, "teatime")
-    screen.text(score, x0 + width - screen.measure_text(score)[0], 104)
+    tiny = getattr(font, "teatime")
+    screen.font = tiny
+    score_w = screen.measure_text(score)[0]
+    room = width - score_w - 8
+    # Handle keeps priority: shrink it, drop the score, then truncate.
+    fits = fit_lines(tag, room, TINY)[0] if tag else None
+    if tag and measure(tag, fits[1]) > room:
+        fits = fit_lines(tag, width, TINY)[0]
+        score = ""
+    if fits:
+        text = fits[0]
+        while len(text) > 1 and measure(text, fits[1]) > width:
+            text = text[:-1]
+        screen.font = fits[1]
+        screen.text(text, x0, 104)
+    if score:
+        screen.font = tiny
+        screen.text(score, x0 + width - score_w, 104)
     if game.mode == Game.OVER:
         screen.pen = SHADE
         screen.rectangle(rect(game.bx - 2, BY - 2, W * CELL + 4, H * CELL + 4))
