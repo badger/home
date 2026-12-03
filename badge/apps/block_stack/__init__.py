@@ -16,6 +16,14 @@ try:
 except ImportError:
     secrets = None  # simulator has no secrets.py
 
+# Badge mode details. Edit these to test in the simulator; on the badge,
+# values in secrets.py (CONTACT_NAME, CONTACT_TITLE, CONTACT_COMPANY,
+# GITHUB_USERNAME) override them.
+CONTACT_NAME = "Ada Lovelace"
+CONTACT_TITLE = "Chief Engineer"
+CONTACT_COMPANY = "Analytical Engines"
+GITHUB_USERNAME = "ada"
+
 W = 10
 H = 20
 CELL = 5
@@ -537,12 +545,11 @@ def bot_update(dt):
 
 
 def setting(key):
-    return str(getattr(secrets, key, "") or "").strip()
+    value = globals()[key] if secrets is None else getattr(secrets, key, "")
+    return str(value or "").strip()
 
 
 def load_profile():
-    if secrets is None:
-        return ["Ada Lovelace", "Chief Engineer", "Analytical Engines", "@ada"]
     handle = setting("GITHUB_USERNAME")
     name = setting("CONTACT_NAME")
     company = setting("CONTACT_COMPANY")

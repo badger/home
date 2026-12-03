@@ -37,3 +37,6 @@ GITHUB_USERNAME = "ada"
 
 The name falls back to the cached GitHub profile name and the company to the GitHub profile
 company. Badge mode never changes your saved best score.
+
+For the simulator, which has no `secrets.py`, edit the `CONTACT_*` and `GITHUB_USERNAME`
+variables at the top of `__init__.py`. On the badge, `secrets.py` is used instead.
