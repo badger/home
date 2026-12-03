@@ -5,5 +5,5 @@ TIMEZONE = 0  # Offset from GMT as number of hours, i.e. 0, 1, -7 etc.
 GITHUB_USERNAME = ""
 GITHUB_TOKEN = ""
 CONTACT_NAME = ""
-CONTACT_TITLE = "Partner & CTO"
+CONTACT_TITLE = ""
 CONTACT_COMPANY = ""

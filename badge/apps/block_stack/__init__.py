@@ -545,8 +545,16 @@ def bot_update(dt):
 
 
 def setting(key):
-    value = globals()[key] if secrets is None else getattr(secrets, key, "")
+    value = getattr(secrets, key, "") if secrets else ""
+    if not value and not use_secrets():
+        value = globals()[key]
     return str(value or "").strip()
+
+
+def use_secrets():
+    # Once secrets.py defines any badge mode detail, it replaces the defaults.
+    keys = ("CONTACT_NAME", "CONTACT_TITLE", "CONTACT_COMPANY")
+    return any(getattr(secrets, k, "") for k in keys) if secrets else False
 
 
 def load_profile():
@@ -586,8 +594,9 @@ def wrap(text, f, width, limit):
     return lines[:limit]
 
 
-def name_font(text, width):
-    for f in [big] + [getattr(font, n) for n in FIT_FONTS if hasattr(font, n)]:
+def fit_font(text, width, allow_big=False):
+    names = [getattr(font, n) for n in FIT_FONTS if hasattr(font, n)]
+    for f in ([big] if allow_big else []) + names:
         screen.font = f
         if screen.measure_text(text)[0] <= width:
             return f
@@ -605,25 +614,19 @@ def draw_profile():
     if not (name or jobtitle or company or tag):
         for text in ("Add to secrets.py:", "CONTACT_NAME", "CONTACT_TITLE",
                      "CONTACT_COMPANY"):
-            rows.append((text, small, DIM, 12))
+            rows.append((text, fit_font(text, width), DIM))
     else:
         words = name.split()
         parts = [words[0], " ".join(words[1:])] if len(words) > 1 else words
         for part in parts:
             if part:
-                f = name_font(part, width)
-                rows.append((part, f, WHITE, 17 if f is big else 12))
+                rows.append((part, fit_font(part, width, True), WHITE))
         for text, pen in ((jobtitle, WHITE), (company, DIM)):
-            lines = wrap(text, small, width, 2) if text else []
-            if len(lines) == 1:
-                f = name_font(lines[0], width)
-                f = small if f is big else f
-                rows.append((lines[0], f, pen, 12))
-            else:
-                for line in lines:
-                    rows.append((line, small, pen, 12))
+            for line in wrap(text, small, width, 2) if text else []:
+                rows.append((line, fit_font(line, width), pen))
         if tag:
-            rows.append((tag, small, DIM, 12))
+            rows.append((tag, fit_font(tag, width), DIM))
+    rows = [(t, f, pen, 17 if f is big else 12) for t, f, pen in rows]
     height = sum(r[3] for r in rows)
     y = max(6, (screen.height - 8 - height) // 2)
     for text, f, pen, step in rows:
