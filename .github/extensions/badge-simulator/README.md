@@ -15,8 +15,11 @@ Copilot loads it automatically for anyone who clones this repository.
   over USB. It always uses USB mass-storage mode (entered over serial, so no
   button presses are needed) and follows "Installing an app" in
   [`hardware/USB_SERIAL.md`](../../../hardware/USB_SERIAL.md), including
-  copying the patched menu `app.py` if the badge's menu doesn't show app
-  `icon.png` files yet, plus [`badge/AGENTS.md`](../../../badge/AGENTS.md).
+  patching the installed menu in place with `patch_menu_icons.py` if it doesn't
+  show app `icon.png` files yet, plus
+  [`badge/AGENTS.md`](../../../badge/AGENTS.md). Requested achievements/menu
+  upgrades use the guide's complete firmware-compatible menu bundle with
+  backup, never a partial `app.py` or `achievements.py` replacement.
   It finishes by rebooting the badge so it leaves mass-storage, REPL and test
   modes and returns to the menu.
 - **Theme**: follows the Copilot app's light or dark theme.

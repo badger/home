@@ -279,22 +279,63 @@ files unless that is the explicit purpose of the change.
 ### Menu icon patch
 
 The stock 2026-10-08 menu only draws its built-in vector icons, so a new app
-appears with the generic default icon. This repository's
-`badge/apps/menu/app.py` is the stock file plus a small patch that draws an
-app's own `icon.png` when the menu has no built-in icon for it. Check the
+appears with the generic default icon. Patch the badge's installed menu to draw
+an app's own `icon.png` when the menu has no built-in icon for it. Check the
 badge before installing an app, while it is still in serial mode:
 
 ```bash
 mpremote connect "$PORT" exec "print('load_picture' in open('/system/apps/menu/app.py').read())"
 ```
 
-If it prints `False`, copy the patched file during the same mass-storage
-session as the app. Copy only `app.py`; the rest of the menu (compiled
-modules, animations, awards and photos) already matches the firmware:
+If it prints `False`, apply the icon-only patch to the installed `app.py`
+during the same mass-storage session as the app. Preview it first, then write:
 
 ```bash
-cp badge/apps/menu/app.py "$BADGE_VOLUME/apps/menu/app.py"
+python3 .github/skills/hyb26-skill/scripts/patch_menu_icons.py --mount "$BADGE_VOLUME"
+python3 .github/skills/hyb26-skill/scripts/patch_menu_icons.py --mount "$BADGE_VOLUME" --write
 ```
+
+The tool preserves the installed menu's imports and behavior, saves the
+original under `BADGER/.badge-app-backups/menu-app.py-<timestamp>`, and refuses
+unrecognized menu versions. If it refuses, inspect the installed source;
+do not replace individual files with repository code.
+
+Do not copy only `badge/apps/menu/app.py` to enable icons.
+The repository menu has evolved beyond stock firmware and depends on
+additional modules such as `achievements`. Copying only its `app.py` can cause
+`ImportError: no module named 'achievements'` at startup or when returning HOME.
+If that has already happened, prefer the complete compatible menu upgrade
+below; restore a known matching backup if the upgrade is blocked or fails.
+Do not remove imports, create dummy modules, or copy newer dependencies piecemeal.
+
+### Updating the menu with achievements
+
+To include achievements, upgrade the complete menu from one firmware-compatible
+revision rather than retaining the old menu or copying only the missing module.
+This changes system files: explain the scope and get approval unless the user
+has already explicitly requested the menu upgrade.
+
+Follow the detailed checklist in
+[`menu-icons.md`](../.github/skills/hyb26-skill/references/menu-icons.md#upgrade-the-badge-menu-to-include-achievements).
+Check runtime dependencies and `.mpy` compatibility before writing. In USB Disk
+Mode, back up the entire installed menu outside `apps`, stage and verify the
+complete `badge/apps/menu/` bundle (including compiled helpers, achievements,
+and assets), then replace the directory without mixing versions. The ordinary
+`deploy_app.py` helper is unsuitable: it rejects `menu` and skips `.mpy`.
+Before switching to USB Disk Mode or booting the new menu, obtain explicit
+permission and privately back up the affected `/state/awards.json`,
+`/state/achievements.json`, and `/state/quest.json` files over serial, recording
+which are absent. The new menu may migrate and delete legacy awards state.
+The BADGER volume does not contain `/state`. Do not read or copy `secrets.py`
+or unrelated state, and leave other apps and `main.py` unchanged.
+
+Eject and reset, then verify menu startup, achievements, icons, app launch,
+HOME, and reopen on hardware. If any check fails, capture the traceback and
+restore the whole known-good menu backup. After returning to serial mode,
+preserve current affected state and confirm rollback before restoring the
+approved snapshot, including original file absence; newer progress may be lost.
+Do not flash firmware automatically when a dependency is missing; report the
+compatibility blocker.
 
 ## Running code without installing it
 
@@ -347,6 +388,7 @@ byte literals, use raw REPL, or use `mpremote fs cp`.
 | Command hangs or app keeps drawing | Press `Ctrl-C` in an interactive REPL or reconnect with `mpremote` |
 | App does not appear in menu | Confirm `/system/apps/<name>/__init__.py` exists, then reset |
 | Import or asset failure | Verify every module and asset path in the remote app directory |
+| HOME/menu fails with missing `achievements` | Install the complete firmware-compatible menu bundle, or restore a matching backup if blocked; see "Updating the menu with achievements" |
 | Copy fails for lack of space | Check `os.statvfs('/system')` and remove obsolete files deliberately |
 | Serial path changed | Run `mpremote devs` again; do not hard-code a machine-specific suffix |
 
