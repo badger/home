@@ -515,7 +515,7 @@ def bot_update(dt):
         bot["wait"] = 0
         # Mostly gravity, sometimes a soft drop, rarely a hard drop.
         r = random.random()
-        bot["style"] = 2 if r < 0.2 else 1 if r < 0.6 else 0
+        bot["style"] = 2 if r < 0.15 else 1 if r < 0.8 else 0
     bot["acc"] += dt
     while bot["acc"] >= ACT_MS and g.mode == Game.PLAY:
         bot["acc"] -= ACT_MS
