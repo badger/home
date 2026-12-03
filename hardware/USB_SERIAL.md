@@ -322,12 +322,20 @@ Mode, back up the entire installed menu outside `apps`, stage and verify the
 complete `badge/apps/menu/` bundle (including compiled helpers, achievements,
 and assets), then replace the directory without mixing versions. The ordinary
 `deploy_app.py` helper is unsuitable: it rejects `menu` and skips `.mpy`.
-Leave `/state`, `secrets.py`, other apps, and `main.py` unchanged.
+Before switching to USB Disk Mode or booting the new menu, obtain explicit
+permission and privately back up the affected `/state/awards.json`,
+`/state/achievements.json`, and `/state/quest.json` files over serial, recording
+which are absent. The new menu may migrate and delete legacy awards state.
+The BADGER volume does not contain `/state`. Do not read or copy `secrets.py`
+or unrelated state, and leave other apps and `main.py` unchanged.
 
 Eject and reset, then verify menu startup, achievements, icons, app launch,
 HOME, and reopen on hardware. If any check fails, capture the traceback and
-restore the whole known-good menu backup. Do not flash firmware automatically
-when a dependency is missing; report the compatibility blocker.
+restore the whole known-good menu backup. After returning to serial mode,
+preserve current affected state and confirm rollback before restoring the
+approved snapshot, including original file absence; newer progress may be lost.
+Do not flash firmware automatically when a dependency is missing; report the
+compatibility blocker.
 
 ## Running code without installing it
 

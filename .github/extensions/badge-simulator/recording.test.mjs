@@ -11,6 +11,15 @@ const entry = readFileSync(new URL("./src/entry.ts", import.meta.url), "utf8");
 const recordingCode = entry.slice(entry.indexOf("type Recording ="), entry.indexOf("// ---- server events"));
 const actionCode = extension.slice(extension.indexOf("function recordingClient("), extension.indexOf("async function doExec("));
 
+test("Deploy requests patch the installed menu rather than copy a newer menu file", () => {
+    const code = extension.slice(extension.indexOf("function deployPrompt("), extension.indexOf("async function handle("));
+    const deployPrompt = runInNewContext(`${code}\ndeployPrompt`);
+    const prompt = deployPrompt("demo");
+    assert.match(prompt, /preview then apply .*patch_menu_icons\.py.*installed menu/);
+    assert.match(prompt, /stop if the patch cannot recognize the installed menu/);
+    assert.doesNotMatch(prompt, /also copy `badge\/apps\/menu\/app\.py`/);
+});
+
 function actionHarness({ done = { duration_ms: 3000 }, finishImmediately = true, requireClient = async () => {} } = {}) {
     let now = 0, reloads = 0, gif;
     const events = [];

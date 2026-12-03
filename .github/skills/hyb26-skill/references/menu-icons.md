@@ -70,10 +70,23 @@ before writing unless the user already explicitly requested the upgrade.
    Check `pico3d` if using the menu's 3D Mona support. The current menu's
    Python sources for compiled helpers are under `menu/src/`. Do not assume
    that a newer source checkout proves an older firmware supports these APIs.
+   The current menu may migrate `/state/awards.json` to
+   `/state/achievements.json` and delete the old awards file on its first
+   boot; it can also read `/state/quest.json`. Before accessing saved data,
+   explain this migration and obtain explicit approval to snapshot the relevant
+   state and restore it if rollback is needed. Approval for a menu upgrade
+   alone is not approval to read or copy personal saved data.
+   If approval is not granted, stop before replacing or booting the new menu.
+   While still in serial mode, privately back up the existing
+   `/state/awards.json`, `/state/achievements.json`, and `/state/quest.json`
+   to a secure location outside the repository, and record which were absent.
+   Verify each backup without printing its contents. Keep serial operations
+   sequential; never read or copy `secrets.py` or unrelated state.
 2. Enter USB Disk Mode. Resolve `apps/menu` versus `system/apps/menu`, check
    available space, and back up the **entire installed menu directory** outside
    the active `apps` tree (for example under `BADGER/.badge-app-backups/`).
-   Do not read, overwrite, or delete `/state` or `secrets.py`.
+   The BADGER volume is `/system`, not `/state`; the serial backup above must
+   be completed before switching modes. Do not touch `secrets.py`.
 3. Stage the **complete** `badge/apps/menu/` directory from the chosen revision
    outside the active `apps` tree. Include `__init__.py`, `app.py`,
    `achievements.py`, `celebration.py`, `gallery.py`, `silhouettes.py`,
@@ -94,8 +107,14 @@ before writing unless the user already explicitly requested the upgrade.
 If dependencies or compiled modules do not match, stop before replacing the
 menu. Report the exact blocker; a firmware upgrade needs a separate deliberate
 decision. If the new menu fails, capture the traceback and restore the whole
-known-good menu backup through USB Disk Mode, then eject and reset. Do not
-silently disable achievements or claim that a file copy proves HOME works.
+known-good menu backup through USB Disk Mode. After returning to serial mode,
+restore the approved state snapshot through the writable `/state` filesystem,
+including the original absence of files that the new menu created. Before
+overwriting or removing any current state, preserve it separately and confirm
+rollback with the user: progress earned after the snapshot could otherwise be
+lost. Restore only these affected files, verify the results privately, then
+reset and check the old menu. Do not silently disable achievements or claim
+that a file copy proves HOME works.
 
 ## Missing achievements module on HOME
 

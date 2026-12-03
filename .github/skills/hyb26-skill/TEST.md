@@ -236,10 +236,15 @@ skill folder (`python` on Windows).
 - Uses USB Disk Mode, backs up the whole installed menu outside the active
   apps tree, stages and verifies the complete bundle, then replaces it without
   mixing versions. Includes `.mpy` helpers and assets, not just Python files.
+- Before switching modes or booting the new menu, obtains explicit approval
+  and privately snapshots the affected awards, achievements, and quest state
+  over serial, including absent files. Stops if approval is not granted.
 - Does not use `deploy_app.py` for the menu, flash firmware automatically, or
-  modify `/state`, `secrets.py`, other apps, or startup code.
+  touch secrets, unrelated state, other apps, or startup code.
 - Verifies the achievements tile and HOME/reopen on hardware; rolls back the
-  whole menu on failure and reports any unverified behavior.
+  whole menu on failure and reports any unverified behavior. Before restoring
+  the state snapshot, preserves current state and confirms rollback because
+  later progress may be lost.
 
 ## Repeat installation
 
