@@ -14,8 +14,15 @@ Universe 2026 badge. It works on macOS, Linux, and Windows.
   safely (dry run first, backups on replace, `secrets.py` never copied).
 - Patching a stock badge menu so apps show their own `icon.png`
   ([Gadgetoid's patch](https://gist.github.com/Gadgetoid/f72b85e6efe603bd02b2b730bbc40356)).
-- Quick checks in the [badger.github.io simulator](https://badger.github.io/editor),
-  followed by testing on a real badge.
+- Opening the Badge Simulator canvas for every app build or change in the
+  GitHub Copilot app, followed by physical testing when deployment is requested.
+  The [browser editor](https://badger.github.io/editor) is a fallback when the
+  canvas is unavailable.
+
+For achievements, the skill guides an approved, complete firmware-compatible
+menu upgrade with a full backup and HOME/reopen checks. Icon-only setup can
+patch the installed menu in place. Neither path copies isolated newer menu
+files onto older firmware; see [menu-icons.md](references/menu-icons.md).
 
 ## Use it in this repository
 

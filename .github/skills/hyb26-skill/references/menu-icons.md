@@ -47,10 +47,74 @@ or search `BADGER/apps/menu/app.py` (or `BADGER/system/apps/menu/app.py`) for
 The tool only edits `apps/menu/app.py`, is safe to rerun (it detects an
 already patched menu), saves the original to
 `BADGER/.badge-app-backups/menu-app.py-<timestamp>`, and refuses to touch a
-menu whose code does not match the expected anchors. In that case, compare the
-file with the gist by hand or copy `badge/apps/menu/app.py` from a
-`badger/home` checkout that matches the badge firmware. Do not touch the
-menu's `.mpy` files.
+menu whose code does not match the expected anchors. In that case, inspect the
+installed source and compare it with the gist by hand, or use the complete
+menu upgrade below with approval. Do not substitute only the repository's
+`app.py` or alter compiled modules for an icon-only patch.
 
 To patch a local file instead of a badge: `--file path/to/app.py --write`.
 To undo: copy the backup over `apps/menu/app.py`.
+
+## Upgrade the badge menu to include achievements
+
+Prefer upgrading to a complete current menu over keeping the old menu when
+the user wants achievements or a newer menu. This is a system-menu upgrade,
+not an ordinary one-app deployment. Explain that scope and get approval
+before writing unless the user already explicitly requested the upgrade.
+
+1. Read the connected badge's firmware identity and installed menu files.
+   Choose one `badger/home` revision whose menu is compatible with that
+   firmware. Check the dependencies used by that revision, including
+   `badgeware.State`, `badgeware.ir`, `aye_arr.nec.remotes.descriptor`,
+   `easing`, the display/runtime APIs, and compiled-module compatibility.
+   Check `pico3d` if using the menu's 3D Mona support. The current menu's
+   Python sources for compiled helpers are under `menu/src/`. Do not assume
+   that a newer source checkout proves an older firmware supports these APIs.
+2. Enter USB Disk Mode. Resolve `apps/menu` versus `system/apps/menu`, check
+   available space, and back up the **entire installed menu directory** outside
+   the active `apps` tree (for example under `BADGER/.badge-app-backups/`).
+   Do not read, overwrite, or delete `/state` or `secrets.py`.
+3. Stage the **complete** `badge/apps/menu/` directory from the chosen revision
+   outside the active `apps` tree. Include `__init__.py`, `app.py`,
+   `achievements.py`, `celebration.py`, `gallery.py`, `silhouettes.py`,
+   all supplied `.mpy` helpers, and the `awards/`, `photos/`, `anim/`, and
+   model assets. Compare the staged file list and contents with the source
+   before replacing the installed directory. Do not merge a few files into
+   the old menu or leave stale modules from another revision.
+4. Replace the menu directory with the staged bundle, keeping the backup for
+   rollback. Do **not** use `deploy_app.py`: it intentionally refuses `menu`
+   and excludes `.mpy` files needed by this bundle. This is an approved,
+   separately reviewed system-file copy through USB Disk Mode.
+5. Eject, rediscover the serial port, and finish with
+   `mpremote connect PORT reset`. Verify menu startup, the achievements tile,
+   custom app icons, app launch, HOME-to-menu, and reopening the app on the
+   badge. Verify IR achievement reception separately if that feature is
+   required. The simulator has no launcher and cannot prove these checks.
+
+If dependencies or compiled modules do not match, stop before replacing the
+menu. Report the exact blocker; a firmware upgrade needs a separate deliberate
+decision. If the new menu fails, capture the traceback and restore the whole
+known-good menu backup through USB Disk Mode, then eject and reset. Do not
+silently disable achievements or claim that a file copy proves HOME works.
+
+## Missing achievements module on HOME
+
+The current repository menu depends on `achievements` and other modules that
+older event firmware may not ship. Copying the repository's `app.py` (or
+`__init__.py`) onto such a badge can break startup or returning HOME with
+`ImportError: no module named 'achievements'`. This is a mismatched menu,
+not a reason to add an achievements dependency to the new app.
+
+Inspect the traceback and installed menu first. Prefer the complete,
+firmware-compatible menu upgrade above to include achievements and its
+dependencies, rather than adding just the missing file.
+
+If an upgrade is blocked or fails, use USB Disk Mode to restore the original
+menu from a known firmware-matched backup. The icon patch tool saves its
+original `app.py` under
+`BADGER/.badge-app-backups/menu-app.py-<timestamp>`; choose a backup from before
+the incompatible replacement, not a backup of the already broken menu.
+For an icon-only fallback, use the in-place patch, eject, reset, launch the app,
+press HOME, and reopen it. Do not remove the achievements import, create a
+dummy module, or copy newer menu dependencies piecemeal. If neither a compatible
+upgrade nor a matching backup is available, report the recovery blocker.

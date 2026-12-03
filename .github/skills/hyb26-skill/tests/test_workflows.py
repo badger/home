@@ -53,6 +53,8 @@ class WorkflowTests(unittest.TestCase):
             self.assertTrue((app / "__init__.py").is_file())
             self.assertFalse((installed / "badge").exists())
             self.assertIn("menu-icons.md", result.stdout)
+            self.assertIn("open the Badge Simulator canvas now", result.stdout)
+            self.assertIn('input: {"app": "demo"}', result.stdout)
             command = next(
                 line.removeprefix("Validate: ")
                 for line in result.stdout.splitlines() if line.startswith("Validate: ")

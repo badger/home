@@ -287,8 +287,11 @@ the upside-down orientation, and `check_app` for pre-flight checks before a
 pull request. `get_output` reports the last error's `badge/apps/...:line`
 location. Its **Deploy** button asks Copilot to
 install the app on the connected badge over USB mass storage, following
-"Installing an app" in the USB serial guide, which includes applying the menu
-icon patch when the badge's menu lacks it, then reboots the badge back to the
+"Installing an app" in the USB serial guide, which includes patching the
+installed menu in place with `patch_menu_icons.py` for icon-only setup.
+For a requested achievements/menu upgrade, follow the guide's complete,
+firmware-compatible bundle update with backup; never copy only the menu's
+`app.py` or `achievements.py`. Deployment then reboots the badge back to the
 menu with `mpremote connect <port> reset`. The simulator
 approximates the firmware, so confirm on hardware, in both orientations.
 

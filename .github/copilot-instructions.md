@@ -85,8 +85,12 @@ available (for example, in the Copilot CLI).
 - The canvas **Deploy** button sends a request to install the app on the
   connected badge. Handle it by following `hardware/USB_SERIAL.md`
   ("Installing an app", including "Menu icon patch"): always use USB
-  mass-storage mode for `/system/apps/<app>`, apply the patched menu `app.py`
-  when the badge's menu lacks it, run one `mpremote` command at a time, and
+  mass-storage mode for `/system/apps/<app>`, patch the installed menu in place
+  with `.github/skills/hyb26-skill/scripts/patch_menu_icons.py` when needed
+  (preview, then `--write`). For an explicitly requested achievements/menu
+  upgrade, back up and install the complete firmware-compatible menu bundle
+  following the guide; never copy only `app.py` or `achievements.py`, since
+  mixed dependencies can break HOME. Run one `mpremote` command at a time, and
   finish with `mpremote connect <port> reset` so the badge reboots to the menu.
 - The simulator approximates the firmware; still test on real hardware.
 
