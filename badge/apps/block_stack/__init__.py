@@ -18,10 +18,11 @@ except ImportError:
 
 # Badge mode details. Edit these to test in the simulator; on the badge,
 # values in secrets.py (CONTACT_NAME, CONTACT_TITLE, CONTACT_COMPANY,
-# GITHUB_USERNAME) override them.
+# CONTACT_LINKEDIN, GITHUB_USERNAME) override them.
 CONTACT_NAME = "Ada Lovelace"
 CONTACT_TITLE = "Chief Engineer"
 CONTACT_COMPANY = "Analytical Engines"
+CONTACT_LINKEDIN = "adalovelace"
 GITHUB_USERNAME = "ada"
 
 W = 10
@@ -446,7 +447,7 @@ ACT_MS = 190
 RESTART_MS = 3000
 EMPTY_ROW = [-1] * W
 bot = {"serial": -1, "rot": 0, "px": 0, "acc": 0, "wait": 0, "style": 0}
-info = {"lines": None}
+info = {"lines": None, "qr": False, "qr_img": None, "qr_url": None}
 
 
 def evaluate(cells, px, py):
@@ -553,7 +554,8 @@ def setting(key):
 
 def use_secrets():
     # Once secrets.py defines any badge mode detail, it replaces the defaults.
-    keys = ("CONTACT_NAME", "CONTACT_TITLE", "CONTACT_COMPANY")
+    keys = ("CONTACT_NAME", "CONTACT_TITLE", "CONTACT_COMPANY",
+            "CONTACT_LINKEDIN")
     return any(getattr(secrets, k, "") for k in keys) if secrets else False
 
 
@@ -608,6 +610,41 @@ def fit_lines(text, width, names, limit=1):
     n = names[-1]
     f = getattr(font, n)
     return [(t, f, FONT_H[n]) for t in wrap(text, f, width, limit)]
+
+
+def linkedin_url():
+    value = setting("CONTACT_LINKEDIN")
+    if not value:
+        return ""
+    host = value.split("://", 1)[-1].partition("/")[0].lower()
+    if host == "linkedin.com" or host.endswith(".linkedin.com"):
+        return "https://" + value.split("://", 1)[-1]
+    if "." in value:
+        return ""
+    return "https://www.linkedin.com/in/" + value.strip("/")
+
+
+def draw_qr():
+    url = linkedin_url()
+    if not url:
+        return
+    if info["qr_url"] != url:
+        info["qr_img"] = image.qr(url, image.QR_LOW, 1)
+        info["qr_url"] = url
+    qr = info["qr_img"]
+    size = qr.width * max(1, 88 // qr.width)
+    box = size + 8
+    left = (screen.width - box) // 2
+    screen.pen = SHADE
+    screen.rectangle(screen.clip)
+    screen.pen = color.rgb(255, 255, 255)
+    screen.rectangle(rect(left, 3, box, box))
+    screen.blit(qr, rect(0, 0, qr.width, qr.height), rect(left + 4, 7, size, size))
+    caption = url.split("://")[-1].replace("www.", "")
+    t, f, h = fit_lines(caption, screen.width - 16, ("teatime", "loser"))[0]
+    screen.font = f
+    screen.pen = WHITE
+    screen.text(t, (screen.width - screen.measure_text(t)[0]) // 2, box + 7)
 
 
 def measure(text, f):
@@ -691,10 +728,17 @@ def update():
             game.bx = BX
             game.mode = Game.TITLE
         else:
+            if badge.pressed(BUTTON_LEFT) or badge.pressed(BUTTON_RIGHT):
+                info["qr"] = not info["qr"]
             bot_update(dt)
         game.draw()
         if game.bot:
             draw_profile()
+            if info["qr"]:
+                try:
+                    draw_qr()
+                except Exception:
+                    info["qr"] = False
         return
     if game.mode == Game.PLAY:
         if inp["select"]:
@@ -738,6 +782,7 @@ def update():
             game.start()
         elif badge.pressed(BUTTON_DOWN):
             info["lines"] = None
+            info["qr"] = False
             game.start(True)
     elif game.mode == Game.PAUSE:
         screen.pen = SHADE
@@ -747,6 +792,7 @@ def update():
             game.mode = Game.TITLE
         elif badge.pressed(BUTTON_DOWN):
             info["lines"] = None
+            info["qr"] = False
             game.start(True)
     elif game.mode == Game.OVER:
         screen.pen = SHADE

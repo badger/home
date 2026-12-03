@@ -26,6 +26,8 @@ Your best score is saved.
 Press DOWN on the title screen for a conversation-piece mode: the game plays itself, restarts
 after every loss, and shows your details beside the well. Either pill button returns to the
 title; HOME exits.
+LEFT or RIGHT shows or hides a QR code for your LinkedIn profile (`CONTACT_LINKEDIN`, a
+profile name or URL).
 
 Details come from `secrets.py` on the badge:
 
