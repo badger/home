@@ -19,3 +19,21 @@ every 10 lines.
 - HOME: return to the menu
 
 Your best score is saved.
+
+## Badge mode
+
+Press DOWN on the title screen for a conversation-piece mode: the game plays itself, restarts
+after every loss, and shows your details beside the well. Either pill button returns to the
+title; HOME exits.
+
+Details come from `secrets.py` on the badge:
+
+```python
+CONTACT_NAME = "Ada Lovelace"
+CONTACT_TITLE = "Chief Engineer"
+CONTACT_COMPANY = "Analytical Engines"
+GITHUB_USERNAME = "ada"
+```
+
+The name falls back to the cached GitHub profile name and the company to the GitHub profile
+company. Badge mode never changes your saved best score.

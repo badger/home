@@ -11,6 +11,11 @@ except OSError:
 
 from badgeware import State
 
+try:
+    import secrets
+except ImportError:
+    secrets = None  # simulator has no secrets.py
+
 W = 10
 H = 20
 CELL = 5
@@ -113,6 +118,9 @@ class Game:
     def __init__(self):
         self.mode = Game.TITLE
         self.bag = []
+        self.bot = False
+        self.bx = BX
+        self.serial = 0
 
     def next_kind(self):
         if not self.bag:
@@ -122,7 +130,10 @@ class Game:
                 self.bag[i], self.bag[j] = self.bag[j], self.bag[i]
         return self.bag.pop()
 
-    def start(self):
+    def start(self, bot=False):
+        # Badge mode plays itself, with the well on the left of the screen.
+        self.bot = bot
+        self.bx = 8 if bot else BX
         self.grid = [[-1] * W for _ in range(H)]
         self.score = 0
         self.lines = 0
@@ -142,6 +153,7 @@ class Game:
         self.px = (W - self.n) // 2
         self.py = 0
         self.fall = 0
+        self.serial += 1
         if self.collides(self.cells, self.px, self.py):
             self.finish()
 
@@ -201,7 +213,7 @@ class Game:
 
     def finish(self):
         self.mode = Game.OVER
-        if self.score > score["best"]:
+        if not self.bot and self.score > score["best"]:
             score["best"] = self.score
             State.save("block_stack", score)
 
@@ -237,15 +249,18 @@ class Game:
             self.lock()
             return
 
-        step = max(30, self.interval() // 10) if inp["soft"] else self.interval()
-        if inp["soft"]:
+        self.gravity(dt, inp["soft"])
+
+    def gravity(self, dt, soft):
+        step = max(30, self.interval() // 10) if soft else self.interval()
+        if soft:
             # Don't cash in gravity time banked before the press as a jump.
             self.fall = min(self.fall, step - 1)
         self.fall += dt
         while self.fall >= step:
             self.fall -= step
             if self.try_move(0, 1):
-                if inp["soft"]:
+                if soft:
                     self.score += 1
             else:
                 self.lock()
@@ -261,16 +276,16 @@ class Game:
         screen.pen = BG
         screen.rectangle(screen.clip)
         screen.pen = WELL
-        screen.rectangle(rect(BX, BY, W * CELL, H * CELL))
+        screen.rectangle(rect(self.bx, BY, W * CELL, H * CELL))
         screen.pen = DIM
         bw, bh = W * CELL, H * CELL
-        screen.rectangle(rect(BX - 2, BY - 2, bw + 4, 1))
-        screen.rectangle(rect(BX - 2, BY + bh + 1, bw + 4, 1))
-        screen.rectangle(rect(BX - 2, BY - 2, 1, bh + 4))
-        screen.rectangle(rect(BX + bw + 1, BY - 2, 1, bh + 4))
+        screen.rectangle(rect(self.bx - 2, BY - 2, bw + 4, 1))
+        screen.rectangle(rect(self.bx - 2, BY + bh + 1, bw + 4, 1))
+        screen.rectangle(rect(self.bx - 2, BY - 2, 1, bh + 4))
+        screen.rectangle(rect(self.bx + bw + 1, BY - 2, 1, bh + 4))
         screen.pen = COLUMN
         for x in range(1, W):
-            screen.rectangle(rect(BX + x * CELL - 1, BY, 1, H * CELL))
+            screen.rectangle(rect(self.bx + x * CELL - 1, BY, 1, H * CELL))
 
         if self.mode == Game.TITLE:
             return
@@ -279,7 +294,7 @@ class Game:
             for x in range(W):
                 k = self.grid[y][x]
                 if k >= 0:
-                    self.cell(BX + x * CELL, BY + y * CELL, k)
+                    self.cell(self.bx + x * CELL, BY + y * CELL, k)
 
         if self.mode != Game.OVER:
             d = self.drop_distance()
@@ -287,16 +302,19 @@ class Game:
             for x, y in self.cells:
                 gy = self.py + y + d
                 if gy >= 0:
-                    screen.rectangle(rect(BX + (self.px + x) * CELL,
+                    screen.rectangle(rect(self.bx + (self.px + x) * CELL,
                                           BY + gy * CELL, CELL - 1, CELL - 1))
             for x, y in self.cells:
                 gy = self.py + y
                 if gy >= 0:
-                    self.cell(BX + (self.px + x) * CELL, BY + gy * CELL,
+                    self.cell(self.bx + (self.px + x) * CELL, BY + gy * CELL,
                               self.kind)
 
+        if self.bot:
+            return
+
         screen.font = small
-        px = BX + W * CELL + 10
+        px = self.bx + W * CELL + 10
         dy = BY - 9
         screen.pen = DIM
         if show_next[0]:
@@ -415,9 +433,215 @@ def overlay(lines, top):
         centered(text, top + 20 + 12 * i)
 
 
+ACT_MS = 70
+RESTART_MS = 3000
+EMPTY_ROW = [-1] * W
+bot = {"serial": -1, "rot": 0, "px": 0, "acc": 0, "wait": 0}
+info = {"lines": None}
+
+
+def evaluate(cells, px, py):
+    # Score a landing spot: low stack, few holes, flat surface, cleared rows.
+    grid = game.grid
+    for x, y in cells:
+        grid[py + y][px + x] = 9
+    rows = [r for r in grid if -1 in r]
+    cleared = H - len(rows)
+    view = [EMPTY_ROW] * cleared + rows
+    total = holes = bumps = 0
+    last = -1
+    for x in range(W):
+        y = 0
+        while y < H and view[y][x] < 0:
+            y += 1
+        h = H - y
+        total += h
+        if last >= 0:
+            bumps += abs(h - last)
+        last = h
+        for yy in range(y + 1, H):
+            if view[yy][x] < 0:
+                holes += 1
+    for x, y in cells:
+        grid[py + y][px + x] = -1
+    return 0.76 * cleared - 0.51 * total - 0.36 * holes - 0.18 * bumps
+
+
+def plan_piece():
+    cells = game.cells
+    options = []
+    seen = []
+    for r in range(4):
+        key = sorted(cells)
+        if key not in seen:
+            seen.append(key)
+            lo = min(x for x, _ in cells)
+            hi = max(x for x, _ in cells)
+            for px in range(-lo, W - hi):
+                py = 0
+                if game.collides(cells, px, py):
+                    continue
+                while not game.collides(cells, px, py + 1):
+                    py += 1
+                options.append((evaluate(cells, px, py), r, px))
+        cells = rotate(cells, game.n)
+    if not options:
+        return 0, game.px
+    options.sort(reverse=True)
+    # The bot gets sloppier as the level climbs, so every game ends.
+    sloppy = min(0.85, 0.015 + 0.02 * game.level)
+    if random.random() < sloppy:
+        choice = random.choice(options[:8])
+    elif random.random() < 0.1 and len(options) > 1:
+        choice = options[1]
+    else:
+        choice = options[0]
+    return choice[1], choice[2]
+
+
+def bot_update(dt):
+    g = game
+    if g.mode == Game.OVER:
+        bot["wait"] += dt
+        if bot["wait"] >= RESTART_MS:
+            g.start(True)
+            bot["serial"] = -1
+        return
+    if bot["serial"] != g.serial:
+        bot["serial"] = g.serial
+        bot["rot"], bot["px"] = plan_piece()
+        bot["acc"] = 0
+        bot["wait"] = 0
+    bot["acc"] += dt
+    while bot["acc"] >= ACT_MS and g.mode == Game.PLAY:
+        bot["acc"] -= ACT_MS
+        if bot["rot"] > 0:
+            bot["rot"] -= 1
+            g.try_rotate()
+        elif g.px != bot["px"]:
+            if not g.try_move(1 if g.px < bot["px"] else -1, 0):
+                bot["px"] = g.px
+        else:
+            d = g.drop_distance()
+            g.py += d
+            g.score += 2 * d
+            g.lock()
+            return
+    if g.mode == Game.PLAY:
+        g.gravity(dt, False)
+
+
+def setting(key):
+    return str(getattr(secrets, key, "") or "").strip()
+
+
+def load_profile():
+    if secrets is None:
+        return ["Ada Lovelace", "Chief Engineer", "Analytical Engines", "@ada"]
+    handle = setting("GITHUB_USERNAME")
+    name = setting("CONTACT_NAME")
+    company = setting("CONTACT_COMPANY")
+    cached = {}
+    if handle and not (name and company):
+        try:
+            import json
+            with open("/state/badge_user.json", "r") as f:
+                cached = json.load(f)
+            if str(cached.get("login", "")).lower() != handle.lower():
+                cached = {}
+        except Exception:
+            cached = {}
+    name = name or str(cached.get("name") or "") or handle
+    company = company or str(cached.get("company") or "")
+    jobtitle = setting("CONTACT_TITLE")
+    tag = "@" + handle if handle else ""
+    return [name, jobtitle, company, tag]
+
+
+def wrap(text, f, width, limit):
+    screen.font = f
+    lines = []
+    line = ""
+    for word in text.split():
+        trial = word if not line else line + " " + word
+        if screen.measure_text(trial)[0] <= width or not line:
+            line = trial
+        else:
+            lines.append(line)
+            line = word
+    if line:
+        lines.append(line)
+    return lines[:limit]
+
+
+def name_font(text, width):
+    for f in [big] + [getattr(font, n) for n in FIT_FONTS if hasattr(font, n)]:
+        screen.font = f
+        if screen.measure_text(text)[0] <= width:
+            return f
+    return f
+
+
+def draw_profile():
+    if info["lines"] is None:
+        info["lines"] = load_profile()
+    name, jobtitle, company, tag = info["lines"]
+    x0 = game.bx + W * CELL + 12
+    width = screen.width - 8 - x0
+    cx = x0 + width // 2
+    rows = []
+    if not (name or jobtitle or company or tag):
+        for text in ("Add to secrets.py:", "CONTACT_NAME", "CONTACT_TITLE",
+                     "CONTACT_COMPANY"):
+            rows.append((text, small, DIM, 12))
+    else:
+        words = name.split()
+        parts = [words[0], " ".join(words[1:])] if len(words) > 1 else words
+        for part in parts:
+            if part:
+                f = name_font(part, width)
+                rows.append((part, f, WHITE, 17 if f is big else 12))
+        for text in wrap(jobtitle, small, width, 2):
+            rows.append((text, small, WHITE, 12))
+        for text in wrap(company, small, width, 2):
+            rows.append((text, small, DIM, 12))
+        if tag:
+            rows.append((tag, small, DIM, 12))
+    height = sum(r[3] for r in rows)
+    y = max(6, (screen.height - 8 - height) // 2)
+    for text, f, pen, step in rows:
+        screen.font = f
+        screen.pen = pen
+        screen.text(text, cx - screen.measure_text(text)[0] // 2, y)
+        y += step
+    screen.font = small
+    screen.pen = DIM
+    tail = "Score %d" % game.score
+    screen.text(tail, cx - screen.measure_text(tail)[0] // 2, 104)
+    if game.mode == Game.OVER:
+        screen.pen = SHADE
+        screen.rectangle(rect(game.bx - 2, BY - 2, W * CELL + 4, H * CELL + 4))
+        screen.pen = WHITE
+        screen.font = small
+        for i, text in enumerate(("GAME", "OVER")):
+            screen.text(text, game.bx + W * CELL // 2 - screen.measure_text(text)[0] // 2,
+                        BY + 36 + 12 * i)
+
+
 def update():
     dt = min(badge.ticks_delta, 50)
     inp = read_inputs()
+    if game.bot:
+        if inp["pill"]:
+            game.bot = False
+            game.bx = BX
+            game.mode = Game.TITLE
+        else:
+            bot_update(dt)
+        game.draw()
+        if game.bot:
+            draw_profile()
+        return
     if game.mode == Game.PLAY:
         if inp["select"]:
             show_next[0] = not show_next[0]
@@ -429,7 +653,6 @@ def update():
         game.mode = Game.PLAY
     game.draw()
 
-    blink = int(badge.ticks / 500) % 2
     confirm = inp["pill"]
     if game.mode == Game.TITLE:
         screen.pen = BG
@@ -453,10 +676,15 @@ def update():
         screen.font = small
         screen.pen = WHITE
         centered("Best: %d" % score["best"], 87)
-        if blink:
+        if int(badge.ticks / 1500) % 2:
+            centered("Down: badge mode", 100)
+        else:
             centered("Pill or Enter to start", 100)
         if confirm or inp["start"]:
             game.start()
+        elif badge.pressed(BUTTON_DOWN):
+            info["lines"] = None
+            game.start(True)
     elif game.mode == Game.PAUSE:
         overlay(("PAUSED",), 40)
     elif game.mode == Game.OVER:
