@@ -740,7 +740,14 @@ def update():
             info["lines"] = None
             game.start(True)
     elif game.mode == Game.PAUSE:
-        overlay(("PAUSED",), 40)
+        screen.pen = SHADE
+        screen.rectangle(screen.clip)
+        overlay(("PAUSED", "Up: title", "Down: badge mode"), 34)
+        if badge.pressed(BUTTON_UP):
+            game.mode = Game.TITLE
+        elif badge.pressed(BUTTON_DOWN):
+            info["lines"] = None
+            game.start(True)
     elif game.mode == Game.OVER:
         screen.pen = SHADE
         screen.rectangle(screen.clip)

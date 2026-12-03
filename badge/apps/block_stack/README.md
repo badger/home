@@ -14,6 +14,7 @@ every 10 lines.
 - UP: hard drop
 - DOWN: soft drop (bonus points)
 - Right pill button: pause (the pill on your right in either orientation)
+- While paused: UP returns to the title screen, DOWN starts badge mode
 - Left pill button: toggle the NEXT piece display
 - Any pill or ENTER: start, and play again from the game over screen
 - HOME: return to the menu
