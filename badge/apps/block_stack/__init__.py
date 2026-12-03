@@ -16,14 +16,14 @@ try:
 except ImportError:
     secrets = None  # simulator has no secrets.py
 
-# Badge mode details. Edit these to test in the simulator; on the badge,
-# values in secrets.py (CONTACT_NAME, CONTACT_TITLE, CONTACT_COMPANY,
-# CONTACT_LINKEDIN, GITHUB_USERNAME) override them.
-CONTACT_NAME = "Ada Lovelace"
-CONTACT_TITLE = "Chief Engineer"
-CONTACT_COMPANY = "Analytical Engines"
-CONTACT_LINKEDIN = "adalovelace"
-GITHUB_USERNAME = "ada"
+# Badge mode details. Fill these in to test in the simulator (leave blank when
+# submitting); on the badge, secrets.py (CONTACT_NAME, CONTACT_TITLE,
+# CONTACT_COMPANY, CONTACT_LINKEDIN, GITHUB_USERNAME) takes over.
+CONTACT_NAME = ""
+CONTACT_TITLE = ""
+CONTACT_COMPANY = ""
+CONTACT_LINKEDIN = ""
+GITHUB_USERNAME = ""
 
 W = 10
 H = 20
