@@ -641,7 +641,14 @@ def draw_qr():
     screen.rectangle(rect(left, 3, box, box))
     screen.blit(qr, rect(0, 0, qr.width, qr.height), rect(left + 4, 7, size, size))
     caption = url.split("://")[-1].replace("www.", "")
-    t, f, h = fit_lines(caption, screen.width - 16, ("teatime", "loser"))[0]
+    avail = screen.width - 32
+    fonts = ("sins", "teatime", "loser")
+    t, f, h = fit_lines(caption, avail, fonts)[0]
+    if measure(t, f) > avail:
+        # Still too wide: drop the host and keep the profile path.
+        t, f, h = fit_lines(caption.partition("/")[2], avail, fonts)[0]
+    while len(t) > 1 and measure(t, f) > avail:
+        t = t[:-1]
     screen.font = f
     screen.pen = WHITE
     screen.text(t, (screen.width - screen.measure_text(t)[0]) // 2, box + 7)
