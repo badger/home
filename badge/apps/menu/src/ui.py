@@ -1,4 +1,16 @@
 import math
+import sys
+
+if "/system" not in sys.path:
+    sys.path.append("/system")
+try:
+    import battery_info
+except ImportError:
+    battery_info = None
+
+
+def percent_enabled():
+    return battery_info.show_percent() if battery_info else True
 
 
 def shade(rgb, strength):
@@ -80,9 +92,10 @@ def draw_battery(right, top):
     width, height = 22, 11
     left = right - width - 2
     label = f"{max(0, min(100, round(real_level)))}%"
-    label_width, _ = screen.measure_text(label)
-    screen.pen = accent if charging else white
-    screen.text(label, left - 4 - label_width, top - 4)
+    if percent_enabled():
+        label_width, _ = screen.measure_text(label)
+        screen.pen = accent if charging else white
+        screen.text(label, left - 4 - label_width, top - 4)
     screen.pen = white
     screen.rectangle(left, top, width, height)
     screen.rectangle(left + width, top + 4, 2, 3)

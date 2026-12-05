@@ -8,4 +8,8 @@ Use the direction controls and Select to edit Wi-Fi, GitHub username, contact na
 
 ## Battery estimate
 
-The Battery row shows the remaining battery life as hours and minutes, plus the current charge. While Settings is open it logs a small, capped set of battery readings under `/state` and fits the drain rate. It shows "Learning..." until about 15 minutes of discharge data (at least a 2% drop) exists, "Charging" while on USB power, and clears the log whenever the badge is charged. Estimates only improve while Settings is open, so keep it open for a while for a first reading. Other apps can feed the estimate by calling the same sampling routine.
+The Battery row shows the remaining battery life as hours and minutes, plus the current charge. Readings are logged from every frame of every app and the menu (a hook installed by `main.py` via the shared `/system/battery_info.py`), saved under `/state`, and used to fit the drain rate. It shows "Learning..." until about 15 minutes of discharge data (at least a 2% drop) exists, "Charging" while on USB power, and clears the log whenever the badge is charged.
+
+## Battery percentage
+
+The Battery percentage row (SELECT, LEFT or RIGHT toggles it) turns the `NN%` label beside the battery icon on or off in the menu and Settings. It is on by default.

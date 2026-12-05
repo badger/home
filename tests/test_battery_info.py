@@ -4,9 +4,9 @@ from pathlib import Path
 import sys
 import unittest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "badge/apps/settings"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "badge"))
 
-import battery_estimate as be  # noqa: E402
+import battery_info as be  # noqa: E402
 
 T0 = 1800000000
 
@@ -58,6 +58,73 @@ class BatteryEstimateTests(unittest.TestCase):
         log = drained(6, count=5)
         self.assertEqual(be.BatteryLog.from_state(log.to_state()).samples, log.samples)
         self.assertEqual(be.BatteryLog.from_state({"samples": "bad"}).samples, [])
+
+
+class FakeBadge:
+    def __init__(self):
+        self.polls = 0
+        self.level = 80
+        self.charging = False
+
+    def poll(self):
+        self.polls += 1
+        return "polled"
+
+    def battery_level(self):
+        return self.level
+
+    def is_charging(self):
+        return self.charging
+
+
+class FakeState:
+    store = {}
+
+    @classmethod
+    def load(cls, key, defaults):
+        defaults.update(cls.store.get(key, {}))
+
+    @classmethod
+    def save(cls, key, data):
+        cls.store[key] = data
+
+
+class SharedRuntimeTests(unittest.TestCase):
+    def setUp(self):
+        FakeState.store = {}
+        be.State = FakeState
+        be._log = None
+        be._prefs = None
+        be._next_sample = 0
+
+    def test_hook_samples_every_poll_and_persists(self):
+        badge = FakeBadge()
+        now = [T0]
+        be.install(badge, lambda: now[0])
+        be.install(badge, lambda: now[0])  # idempotent
+        self.assertEqual(badge.poll(), "polled")
+        self.assertEqual(badge.polls, 1)
+        self.assertEqual(be.get_log().samples, [(T0, 80)])
+        now[0] += 30
+        badge.poll()
+        self.assertEqual(len(be.get_log().samples), 1)
+        now[0] += 1200
+        badge.level = 79
+        badge.poll()
+        self.assertEqual(FakeState.store[be.LOG_KEY]["samples"][-1], [T0 + 1230, 79])
+
+    def test_hook_never_breaks_poll(self):
+        badge = FakeBadge()
+        badge.battery_level = lambda: 1 / 0
+        be.install(badge, lambda: T0)
+        self.assertEqual(badge.poll(), "polled")
+
+    def test_percent_preference_defaults_on_and_persists(self):
+        self.assertTrue(be.show_percent())
+        be.set_show_percent(False)
+        self.assertEqual(FakeState.store[be.PREFS_KEY], {"show_percent": False})
+        be._prefs = None
+        self.assertFalse(be.show_percent())
 
 
 if __name__ == "__main__":

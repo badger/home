@@ -86,3 +86,84 @@ def status_text(log, percent, charging):
     if minutes is None:
         return "Learning..."
     return "~" + format_duration(minutes) + " left"
+
+
+# --- Shared runtime: lives in /system so every app and the launcher use it. ---
+
+try:
+    from badgeware import State
+except ImportError:  # host-side tests
+    State = None
+
+LOG_KEY = "battery_log"
+PREFS_KEY = "battery_prefs"
+
+_log = None
+_prefs = None
+_next_sample = 0
+
+
+def _load(key):
+    state = {}
+    try:
+        State.load(key, state)
+    except Exception:  # noqa: BLE001
+        pass
+    return state
+
+
+def get_log():
+    global _log
+    if _log is None:
+        _log = BatteryLog.from_state(_load(LOG_KEY))
+    return _log
+
+
+def show_percent():
+    """Whether battery percentages are drawn next to battery glyphs."""
+    global _prefs
+    if _prefs is None:
+        _prefs = {"show_percent": True}
+        _prefs.update(_load(PREFS_KEY))
+    return bool(_prefs.get("show_percent", True))
+
+
+def set_show_percent(value):
+    show_percent()
+    _prefs["show_percent"] = bool(value)
+    try:
+        State.save(PREFS_KEY, _prefs)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def sample(badge, now):
+    """Record a reading at most once per SAMPLE_SECONDS; persist when it changes."""
+    global _next_sample
+    if now < _next_sample:
+        return
+    _next_sample = now + SAMPLE_SECONDS
+    log = get_log()
+    if log.add(now, badge.battery_level(), badge.is_charging()):
+        try:
+            State.save(LOG_KEY, log.to_state())
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def install(badge, clock):
+    """Sample the battery from every frame of every app via badge.poll()."""
+    if getattr(badge, "_battery_hook", False):
+        return
+    original = badge.poll
+
+    def poll(*args, **kwargs):
+        result = original(*args, **kwargs)
+        try:
+            sample(badge, clock())
+        except Exception:  # noqa: BLE001
+            pass
+        return result
+
+    badge.poll = poll
+    badge._battery_hook = True
