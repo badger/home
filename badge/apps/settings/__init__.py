@@ -119,6 +119,25 @@ def draw_lock(right, top, pen):
     screen.rectangle(left + 2, top, LOCK_WIDTH - 4, 2)
 
 
+BOLT = (
+    (4, 2),
+    (3, 2),
+    (2, 2),
+    (1, 5),
+    (0, 5),
+    (3, 2),
+    (2, 2),
+    (1, 2),
+    (1, 1),
+)
+
+
+def draw_bolt(right, top):
+    screen.pen = color.rgb(95, 237, 131)
+    for row, (x, w) in enumerate(BOLT):
+        screen.rectangle(right - 6 + x, top + 1 + row, w, 1)
+
+
 def draw_battery(right, top):
     if badge.is_charging():
         level = (badge.ticks / 20) % 100
@@ -126,10 +145,12 @@ def draw_battery(right, top):
         level = badge.battery_level()
     width, height = 22, 11
     left = right - width - 2
-    if battery_info.show_percent():
+    if badge.is_charging():
+        draw_bolt(left - 4, top)
+    elif battery_info.show_percent():
         label = f"{max(0, min(100, round(badge.battery_level())))}%"
         label_width, _ = screen.measure_text(label)
-        screen.pen = color.rgb(95, 237, 131) if badge.is_charging() else white
+        screen.pen = white
         screen.text(label, left - 4 - label_width, top - 4)
     screen.pen = white
     screen.rectangle(left, top, width, height)
