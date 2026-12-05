@@ -1,16 +1,10 @@
-import os
 import sys
 import time
 
 import hints
 from badgeware import State, get_backlight, set_backlight
 
-APP_DIR = "/system/apps/settings"
-try:
-    os.chdir(APP_DIR)
-    sys.path.insert(0, APP_DIR)
-except OSError:
-    pass
+sys.path.insert(0, "/system/apps/settings")
 
 import battery_estimate
 
