@@ -75,11 +75,14 @@ def read_battery():
 
 
 def draw_battery(right, top):
-    charging, level = read_battery()
-    if charging:
-        level = (badge.ticks / 20) % 100
+    charging, real_level = read_battery()
+    level = (badge.ticks / 20) % 100 if charging else real_level
     width, height = 22, 11
     left = right - width - 2
+    label = f"{max(0, min(100, round(real_level)))}%"
+    label_width, _ = screen.measure_text(label)
+    screen.pen = accent if charging else white
+    screen.text(label, left - 4 - label_width, top - 4)
     screen.pen = white
     screen.rectangle(left, top, width, height)
     screen.rectangle(left + width, top + 4, 2, 3)

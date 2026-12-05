@@ -1,5 +1,18 @@
+import os
+import sys
+import time
+
 import hints
-from badgeware import get_backlight, set_backlight
+from badgeware import State, get_backlight, set_backlight
+
+APP_DIR = "/system/apps/settings"
+try:
+    os.chdir(APP_DIR)
+    sys.path.insert(0, APP_DIR)
+except OSError:
+    pass
+
+import battery_estimate
 
 try:
     import secrets
@@ -80,6 +93,34 @@ LOCK_HEIGHT = 8
 BACKLIGHT_STEP = 10
 BAR_WIDTH = 160
 BAR_HEIGHT = 8
+BATTERY_STATE = "battery_log"
+SAVE_SECONDS = 300
+battery_log = battery_estimate.BatteryLog()
+battery_next_save = 0
+
+
+def load_battery_log():
+    global battery_log
+    state = {}
+    try:
+        State.load(BATTERY_STATE, state)
+    except Exception:
+        pass
+    battery_log = battery_estimate.BatteryLog.from_state(state)
+
+
+def sample_battery():
+    """Log a reading; call from any app that wants to feed the estimate."""
+    global battery_next_save
+    charging = badge.is_charging()
+    now = time.time()
+    changed = battery_log.add(now, badge.battery_level(), charging)
+    if changed and (charging or now >= battery_next_save):
+        battery_next_save = now + SAVE_SECONDS
+        try:
+            State.save(BATTERY_STATE, battery_log.to_state())
+        except Exception:
+            pass
 
 
 def shade(rgb, strength):
@@ -170,7 +211,8 @@ def fit_tail(text, width, scale):
 
 class SettingsList:
     BACKLIGHT_ROW = len(FIELDS)
-    ROWS = len(FIELDS) + 1
+    BATTERY_ROW = len(FIELDS) + 1
+    ROWS = len(FIELDS) + 2
 
     def __init__(self, values):
         self.values = values
@@ -215,6 +257,9 @@ class SettingsList:
             if row == self.BACKLIGHT_ROW:
                 self.draw_backlight(top, selected)
                 continue
+            if row == self.BATTERY_ROW:
+                self.draw_battery_row(top, selected)
+                continue
 
             key, label, secret = FIELDS[row]
             value = self.values[key]
@@ -232,6 +277,8 @@ class SettingsList:
         draw_ribbon("settings")
         if self.index == self.BACKLIGHT_ROW:
             draw_hint("adjust", (BUTTON_LEFT, BUTTON_RIGHT), WIDTH - TITLE_X)
+            return
+        if self.index == self.BATTERY_ROW:
             return
         key = FIELDS[self.index][0]
         if self.recently_saved():
@@ -266,6 +313,17 @@ class SettingsList:
         screen.rectangle(bar_left, bar_top, round(BAR_WIDTH * self.backlight / 100), BAR_HEIGHT)
         screen.font = value_font
         screen.text(f"{self.backlight}%", bar_left + BAR_WIDTH + 10, top + 16)
+
+    def draw_battery_row(self, top, selected):
+        charging = badge.is_charging()
+        percent = badge.battery_level()
+        screen.font = caption_font
+        screen.pen = white if selected else dim_white
+        screen.text("Battery", MARGIN + 10, top + 2)
+        screen.font = value_font
+        screen.pen = white
+        screen.text(battery_estimate.status_text(battery_log, percent, charging), MARGIN + 10, top + 16)
+        screen.text(f"{percent}%", WIDTH - 64, top + 16)
 
     def recently_saved(self):
         return self.saved_at is not None and badge.ticks - self.saved_at < SAVED_MS
@@ -402,11 +460,13 @@ class Editor:
         draw_hint("type", (BUTTON_SELECT,), WIDTH - TITLE_X)
 
 
+load_battery_log()
 screen_state = SettingsList(load_values())
 
 
 def update():
     global screen_state
+    sample_battery()
     screen_state = screen_state.update()
     screen.pen = black
     screen.clear()
