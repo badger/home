@@ -113,6 +113,23 @@ class SharedRuntimeTests(unittest.TestCase):
         badge.poll()
         self.assertEqual(FakeState.store[be.LOG_KEY]["samples"][-1], [T0 + 1230, 79])
 
+    def test_unset_clock_uses_uptime_and_persists_it(self):
+        badge = FakeBadge()
+        badge.ticks = 0
+        be.install(badge, lambda: 1609459294)
+        badge.poll()
+        badge.ticks = 1200 * 1000
+        badge.level = 79
+        badge.poll()
+        saved = FakeState.store[be.LOG_KEY]
+        self.assertEqual(len(saved["samples"]), 2)
+        self.assertEqual(saved["vt"], 1200)
+        be._log = None
+        be._next_sample = 0
+        badge.ticks = 0
+        badge.poll()
+        self.assertEqual(be._vbase, 1200)
+
     def test_hook_never_breaks_poll(self):
         badge = FakeBadge()
         badge.battery_level = lambda: 1 / 0

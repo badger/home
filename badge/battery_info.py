@@ -112,11 +112,25 @@ def _load(key):
     return state
 
 
+_vbase = 0
+
+
 def get_log():
-    global _log
+    global _log, _vbase
     if _log is None:
-        _log = BatteryLog.from_state(_load(LOG_KEY))
+        state = _load(LOG_KEY)
+        _log = BatteryLog.from_state(state)
+        try:
+            _vbase = int(state.get("vt", 0))
+        except (TypeError, ValueError):
+            _vbase = 0
     return _log
+
+
+def _virtual_now(badge):
+    """Uptime-based clock for badges whose RTC was never set (reads 2021)."""
+    get_log()
+    return MIN_VALID_TIME + 100000000 + _vbase + int(badge.ticks / 1000), _vbase + int(badge.ticks / 1000)
 
 
 def show_percent():
@@ -140,13 +154,19 @@ def set_show_percent(value):
 def sample(badge, now):
     """Record a reading at most once per SAMPLE_SECONDS; persist when it changes."""
     global _next_sample
+    vt = None
+    if now < MIN_VALID_TIME:
+        now, vt = _virtual_now(badge)
     if now < _next_sample:
         return
     _next_sample = now + SAMPLE_SECONDS
     log = get_log()
     if log.add(now, badge.battery_level(), badge.is_charging()):
         try:
-            State.save(LOG_KEY, log.to_state())
+            data = log.to_state()
+            if vt is not None:
+                data["vt"] = vt
+            State.save(LOG_KEY, data)
         except Exception:  # noqa: BLE001
             pass
 
