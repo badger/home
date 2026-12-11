@@ -312,6 +312,9 @@ class Mona:
         self.party = False
         self.party_since = 0
 
+        self.walk_x = 0.0  # pixels Mona has strolled off to the right
+        self.hop = 0.0
+
     # -- sensing ----------------------------------------------------------
 
     def read_motion(self, dt):
@@ -432,17 +435,17 @@ class Mona:
 # Mona: drawing, back to front
 # ---------------------------------------------------------------------------
 
-def draw_body(head_dx):
+def draw_body(head_dx, walk_x=0.0, hop=0.0):
     """Draw the body; the neck follows the head sideways and eases back to the fixed body."""
-    body_x = (screen.width - HEAD_W) / 2
+    body_x = (screen.width - HEAD_W) / 2 + walk_x
     neck_y = HEAD_TOP + shell_image.height - NECK_OVERLAP
     saved_clip = screen.clip
     for y in range(neck_y, screen.height, NECK_STRIP):
         k = min(1.0, (y - neck_y) / NECK_EASE)
         screen.clip = rect(0, y, screen.width, NECK_STRIP)
-        screen.blit(body_image, vec2(body_x + head_dx * (1 - k), BODY_Y))
+        screen.blit(body_image, vec2(body_x + head_dx * (1 - k), BODY_Y - hop))
     screen.clip = rect(0, 0, screen.width, neck_y)
-    screen.blit(body_image, vec2(body_x + head_dx, BODY_Y))
+    screen.blit(body_image, vec2(body_x + head_dx, BODY_Y - hop))
     screen.clip = saved_clip
 
 
@@ -524,8 +527,8 @@ def head_layout(mona):
 
     # turning the head narrows it a touch, which sells the turn
     width = HEAD_W * (1 - HEAD_TURN_NARROWING * abs(mona.yaw) / YAW_LIMIT)
-    head_x = (screen.width - width) / 2 + head_dx
-    head_y = HEAD_TOP + head_dy
+    head_x = (screen.width - width) / 2 + head_dx + mona.walk_x
+    head_y = HEAD_TOP + head_dy - mona.hop
 
     # the face slides a few pixels inside the shell, which gives the parallax
     face_dx = clamp(mona.yaw * FACE_SHIFT_X, FACE_LIMIT)
@@ -562,15 +565,15 @@ def draw_mona(mona, now):
     face_x = head_x + FACE_X * scale + face_dx
     face_y = head_y + FACE_Y + face_dy
 
-    draw_body(head_dx)
-    disc(screen.width / 2 + head_dx * 0.6, head_y + shell_image.height + 4, 26 * scale, 9, NECK_SHADOW)
+    draw_body(head_dx, mona.walk_x, mona.hop)
+    disc(screen.width / 2 + head_dx * 0.6 + mona.walk_x, head_y + shell_image.height + 4, 26 * scale, 9, NECK_SHADOW)
     blit_around(shell_image, head_x, head_y, width, solid_hole(face_x, face_y, scale, FACE_SOLID))
     screen.blit(face_image, rect(face_x, face_y, face_image.width * scale, face_image.height))
 
     # eyes and mouth ride on the face and shift a little more than it does
     features_dx = head_dx + face_dx + mona.yaw * EYE_SHIFT_X
     features_y = head_y + face_dy + EYE_Y + mona.pitch * EYE_SHIFT_Y
-    features_x = (screen.width - HEAD_W) / 2 + (HEAD_W - width) / 2
+    features_x = (screen.width - HEAD_W) / 2 + (HEAD_W - width) / 2 + mona.walk_x
     closed = mona.blink_amount(now)
     for eye_x in EYE_X:
         draw_eye(mona, features_x + eye_x * scale + features_dx, features_y, closed)
@@ -619,6 +622,13 @@ class Tentacles:
         self.wave_start = 0
         self.wave_until = 0
         self.side = 1
+
+    def waving(self, now):
+        return now < self.wave_until
+
+    def rest(self, now):
+        """Hold off the next wave for a moment, e.g. after Mona walks back in."""
+        self.next_wave = max(self.next_wave, now + WAVE_REST_MS)
 
     def update(self, now, mona, locked):
         if now < self.wave_until or now < self.next_wave:
@@ -673,6 +683,13 @@ NIGHT_PALETTE = [color.rgb(104, 64, 168), color.rgb(139, 92, 214), color.rgb(214
 NIGHT_WEIGHTS = (40, 66, 86, 95)
 # (cell, gap) pairs for the contribution squares; bigger cells draw fewer shapes
 TILE_SIZES = ((22, 3), (28, 4), (34, 5), (44, 6))
+# six quick SELECT taps on the sky make Mona wander off (and back)
+WALK_TAPS = 6
+WALK_TAP_GAP_MS = 600
+WALK_MS = 1800
+WALK_HOP = 5
+WAVE_REST_MS = 2000  # no waving for this long after Mona walks back
+WALK_STEP_MS = 260
 TILE_TAP_MS = 500  # shorter than the lock hold, so a tap never fights it
 
 # SELECT on the waves background steps through these colour schemes:
@@ -799,6 +816,65 @@ class Backgrounds:
 # ---------------------------------------------------------------------------
 # Lock screen: hold SELECT to lock, enter the code to unlock
 # ---------------------------------------------------------------------------
+
+class Walkabout:
+    """Easter egg: six quick SELECT taps on the sky send Mona strolling off screen; six more bring her back."""
+
+    def __init__(self):
+        self.taps = 0
+        self.last_tap = 0
+        self.select_down = 0
+        self.away = False
+        self.pending = False
+        self.progress = 0.0  # 0 = home, 1 = off screen
+        self.last_tick = badge.ticks
+
+    def update(self, now, mona, on_sky):
+        dt = min(now - self.last_tick, 50)
+        self.last_tick = now
+
+        if on_sky:
+            if badge.pressed(BUTTON_SELECT):
+                self.select_down = now
+            elif badge.released(BUTTON_SELECT) and now - self.select_down < TILE_TAP_MS:
+                self.taps = self.taps + 1 if now - self.last_tap < WALK_TAP_GAP_MS else 1
+                self.last_tap = now
+                if self.taps >= WALK_TAPS:
+                    self.taps = 0
+                    if self.away:
+                        self.away = False
+                    elif self.pending:
+                        self.pending = False
+                    elif tentacles.waving(now):
+                        self.pending = True  # let the current wave finish first
+                    else:
+                        self.away = True
+
+        if self.pending and not tentacles.waving(now):
+            self.pending = False
+            self.away = True
+
+        goal = 1.0 if self.away else 0.0
+        was_away = self.progress > 0.0
+        step = dt / WALK_MS
+        self.progress = min(goal, self.progress + step) if goal > self.progress else max(goal, self.progress - step)
+
+        if was_away and self.progress == 0.0:
+            tentacles.rest(now)
+
+        eased = self.progress * self.progress * (3 - 2 * self.progress)
+        mona.walk_x = eased * (screen.width / 2 + HEAD_W)
+        walking = 0.0 < self.progress < 1.0
+        mona.hop = WALK_HOP * abs(math.sin(now * math.pi / WALK_STEP_MS)) if walking else 0.0
+
+    @property
+    def gone(self):
+        return self.progress >= 1.0
+
+    @property
+    def busy(self):
+        return self.away or self.progress > 0.0
+
 
 class Lock:
     def __init__(self):
@@ -972,6 +1048,7 @@ mona = Mona()
 lock = Lock()
 backgrounds = Backgrounds()
 tentacles = Tentacles()
+walkabout = Walkabout()
 party = Party()
 debug = DebugOverlay()
 
@@ -983,14 +1060,16 @@ def update():
         backgrounds.update(now)
 
     backgrounds.draw(now, mona)
+    walkabout.update(now, mona, backgrounds.current == backgrounds.SKY and not lock.locked)
     mona.update(now)
-    draw_mona(mona, now)
-
-    tentacles.update(now, mona, lock.locked)
-    tentacles.draw(now, mona)
+    if not walkabout.gone:
+        draw_mona(mona, now)
+        tentacles.update(now, mona, lock.locked or walkabout.busy)
+        if mona.walk_x == 0:
+            tentacles.draw(now, mona)
 
     party.update(now, mona, lock.locked)
-    if mona.dizzy_env > 0:
+    if mona.dizzy_env > 0 and mona.walk_x == 0:
         draw_dizzy_stars(mona)
     lock.draw(now)
     debug.update(now, badge.ticks - now, lock.locked)
