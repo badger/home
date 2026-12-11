@@ -509,7 +509,8 @@ def draw_eye(mona, cx, cy, closed):
     draw_eye_whites(cx, cy, squash, side)
 
     # the iris follows where the head is turned
-    ix = cx + IRIS_DX + mona.yaw * EYE_LOOK_X
+    # keep the iris inside the eye outline, which is ink too
+    ix = min(cx + IRIS_DX + mona.yaw * EYE_LOOK_X, cx + EYE_RX + 1.0 - IRIS_RX)
     iy = cy - 1 + mona.pitch * EYE_LOOK_Y
     ry = IRIS_RY * squash
     disc(ix, iy, IRIS_RX, ry, INK)
@@ -1472,11 +1473,11 @@ def update():
     if not was_locked and not lock.locked:
         backgrounds.update(now)
 
-    backgrounds.draw(now, mona)
     walkabout.update(now, mona, backgrounds.current == backgrounds.SKY and not lock.locked)
     sleepy.update(now, mona)
     mona.flip_ok = not (lock.locked or walkabout.away or mona.party or mona.walk_x != 0)
     mona.update(now)
+    backgrounds.draw(now, mona)
     if not walkabout.gone:
         draw_mona(mona, now)
         tentacles.update(now, mona, lock.locked or walkabout.busy or sleepy.drowsy(now))
