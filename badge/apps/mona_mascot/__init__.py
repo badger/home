@@ -206,10 +206,10 @@ previous_clear = badge.default_clear
 badge.default_clear = BACKGROUND
 screen.antialias = image.X2
 
-shell_image = image.load("shell.png")
-face_image = image.load("face.png")
-body_image = image.load("body.png")
-logo_image = image.load("bg_logo.png")
+shell_image = image.load("assets/shell.png")
+face_image = image.load("assets/face.png")
+body_image = image.load("assets/body.png")
+logo_image = image.load("assets/bg_logo.png")
 unit_circle = shape.circle(0, 0, 1)
 
 
