@@ -30,6 +30,8 @@ IRIS_GLOW = color.rgb(78, 48, 128)
 IRIS_GLOW_LIGHT = color.rgb(112, 78, 170)
 WHITE = color.rgb(255, 255, 255)
 DROOL = color.rgb(200, 230, 255)
+BACK_SHADE = color.rgb(46, 31, 72)
+BACK_GLOSS = color.rgb(76, 56, 112)
 SHEEP_WOOL = color.rgb(245, 245, 250)
 SHEEP_LEG = color.rgb(40, 28, 56)
 DROOL_EDGE = color.rgb(110, 165, 225)
@@ -133,6 +135,13 @@ DIZZY_TRIGGER = 1.0
 DIZZY_GAIN = 1.5
 DIZZY_DECAY = 0.3
 DIZZY_MS = 3500
+FLIP_JOLT = 1.1  # sharp up/down jolt (g) that makes her do a flip
+FLIP_AXIS_RATIO = 1.6  # the jolt must be this much stronger up/down than sideways
+FLIP_MS = 1100
+FLIP_COOLDOWN_MS = 1500
+FLIP_HOP = 34  # pixels she jumps
+FLIP_CROUCH = 9  # pixels she squats before and after
+FLIP_PIVOT = 130  # screen y she somersaults around
 DIZZY_COOLDOWN_MS = 9000  # after a spell, swinging can't fill the meter
 DIZZY_RAMP_MS = 350
 DIZZY_FADE_MS = 700
@@ -326,6 +335,9 @@ class Mona:
         self.walk_y = 0.0  # pixels the head is shifted vertically while peeking in
         self.peek = 0  # 0 none, 1 head only from below, 2 hanging upside down from the top
         self.hop = 0.0
+        self.flip_ok = True  # the app clears this while a flip would look wrong
+        self.flip_start = -FLIP_MS * 3
+        self.flip_t = None  # None, or 0..1 progress through a somersault
 
     # -- sensing ----------------------------------------------------------
 
@@ -368,6 +380,25 @@ class Mona:
         self.aim_yaw = self.aim_pitch = 0.0
         self.next_glance = max(self.next_glance, now + 600)
         return True
+
+    def step_flip(self, now, swing_x, swing_z, flipped):
+        """A sharp up/down jolt, not a sideways swing, sends her into a somersault."""
+        t = (now - self.flip_start) / FLIP_MS
+        if t < 1.0:
+            self.flip_t = t
+            return
+        self.flip_t = None
+        if (
+            self.flip_ok
+            and not flipped
+            and self.dizzy_env == 0.0
+            and now - self.flip_start > FLIP_MS + FLIP_COOLDOWN_MS
+            and abs(swing_z) > FLIP_JOLT
+            and abs(swing_z) > FLIP_AXIS_RATIO * abs(swing_x)
+        ):
+            self.flip_start = now
+            self.flip_t = 0.0
+            self.dizzy_meter = 0.0
 
     def pick_glance(self, now):
         if now < self.next_glance:
@@ -426,7 +457,8 @@ class Mona:
         swing_x, swing_y, swing_z, flipped = self.read_motion(dt)
         energy = math.sqrt(swing_x * swing_x + swing_y * swing_y + swing_z * swing_z)
         self.energy = energy
-        dizzy = self.update_dizzy(now, dt, energy, flipped)
+        self.step_flip(now, swing_x, swing_z, flipped)
+        dizzy = self.update_dizzy(now, dt, 0.0 if self.flip_t is not None else energy, flipped)
         if not dizzy:
             self.pick_glance(now)
             self.follow_look_target(dt, swing_x, swing_z)
@@ -631,7 +663,57 @@ def draw_upside_down(mona, now):
     screen.shape(ribbon(points, widths))
 
 
+def flip_pose(t):
+    """(rotation in radians, lift in pixels) for a somersault: squat, jump and spin, land."""
+    if t < 0.15:
+        return 0.0, -FLIP_CROUCH * math.sin(t / 0.15 * math.pi / 2)
+    if t < 0.85:
+        u = (t - 0.15) / 0.7
+        return 2 * math.pi * u * u * (3 - 2 * u), FLIP_HOP * math.sin(math.pi * u)
+    return 0.0, -FLIP_CROUCH * 0.7 * math.sin((t - 0.85) / 0.15 * math.pi)
+
+
+def draw_flip(mona, now):
+    """Mona turning head over heels: the art is squashed about a pivot and flips once it passes edge-on."""
+    angle, lift = flip_pose(mona.flip_t)
+    s = math.cos(angle)
+
+    def place(y):
+        return FLIP_PIVOT + (y - FLIP_PIVOT) * s - lift
+
+    def draw_layer(sprite, x, y):
+        top, bottom = place(y), place(y + sprite.height)
+        height = abs(bottom - top)
+        if height >= 1:
+            screen.blit(sprite, rect(x, min(top, bottom), sprite.width, height if s >= 0 else -height))
+
+    left = (screen.width - HEAD_W) / 2
+    draw_layer(body_image, left, BODY_Y)
+    draw_layer(shell_image, left, HEAD_TOP)
+    if s < -0.1:
+        # fur shading on the back of the head
+        cx, cy = left + HEAD_W / 2, HEAD_TOP + 96
+        disc(cx, place(cy), 74, 50 * -s, BACK_SHADE)
+        disc(cx - 16, place(cy - 28), 38, 13 * -s, BACK_GLOSS)
+    if s <= 0.1:
+        return
+    draw_layer(face_image, left + FACE_X, HEAD_TOP + FACE_Y)
+
+    # happy squinting eyes and a wide grin, squashed with the face
+    screen.pen = INK
+    eye_y = place(HEAD_TOP + EYE_Y)
+    for eye_x in EYE_X:
+        cx = left + eye_x
+        screen.shape(ribbon([(cx - 14 + k * 3.5, eye_y - 7 * s * (1 - ((k - 4) / 4) ** 2)) for k in range(9)], [2.2] * 9))
+    mouth_y = place(HEAD_TOP + EYE_Y + MOUTH_DY)
+    mouth = [(left + MOUTH_X + (k / 3 - 1) * 14, mouth_y + s * (6 * (1 - (k / 3 - 1) ** 2) - 1)) for k in range(7)]
+    screen.shape(ribbon(mouth, [1.8] * 7))
+
+
 def draw_mona(mona, now):
+    if mona.flip_t is not None:
+        draw_flip(mona, now)
+        return
     if mona.peek == 2:
         draw_upside_down(mona, now)
         return
@@ -890,8 +972,9 @@ class Backgrounds:
             logo_x = (screen.width - logo_image.width) / 2 - mona.yaw * BACKDROP_DRIFT
             logo_y = screen.height / 2 - 6 - logo_image.height / 2 - mona.pitch * BACKDROP_DRIFT
             head_x, head_y, _, scale, _, _ = head_layout(mona)
-            blit_around(logo_image, logo_x, logo_y, logo_image.width,
-                        solid_hole(head_x, head_y, scale, SHELL_SOLID))
+            # while she somersaults the head no longer covers that part of the logo
+            hole = (0, 0, 0, 0) if mona.flip_t is not None else solid_hole(head_x, head_y, scale, SHELL_SOLID)
+            blit_around(logo_image, logo_x, logo_y, logo_image.width, hole)
         elif self.current == self.GREEN:
             fill_bands(self.light)
             self.draw_tiles(self.green_tiles)
@@ -1388,11 +1471,12 @@ def update():
     backgrounds.draw(now, mona)
     walkabout.update(now, mona, backgrounds.current == backgrounds.SKY and not lock.locked)
     sleepy.update(now, mona)
+    mona.flip_ok = not (lock.locked or walkabout.away or mona.party or mona.walk_x != 0)
     mona.update(now)
     if not walkabout.gone:
         draw_mona(mona, now)
         tentacles.update(now, mona, lock.locked or walkabout.busy or sleepy.drowsy(now))
-        if mona.walk_x == 0 and not walkabout.peeking:
+        if mona.walk_x == 0 and not walkabout.peeking and mona.flip_t is None:
             tentacles.draw(now, mona)
 
     party.update(now, mona, lock.locked)
