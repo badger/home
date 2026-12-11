@@ -667,34 +667,53 @@ def contribution_tiles(palette, weights, cell=22, gap=3):
     return tiles
 
 
+GREEN_PALETTE = [color.rgb(172, 238, 187), color.rgb(74, 194, 107), color.rgb(45, 164, 78), color.rgb(17, 99, 41)]
+GREEN_WEIGHTS = (45, 70, 88, 96)
+NIGHT_PALETTE = [color.rgb(104, 64, 168), color.rgb(139, 92, 214), color.rgb(214, 96, 172), color.rgb(255, 160, 120)]
+NIGHT_WEIGHTS = (40, 66, 86, 95)
+# (cell, gap) pairs for the contribution squares; bigger cells draw fewer shapes
+TILE_SIZES = ((22, 3), (28, 4), (34, 5), (44, 6))
+TILE_TAP_MS = 500  # shorter than the lock hold, so a tap never fights it
+
+# SELECT on the waves background steps through these colour schemes:
+# (gradient top, gradient bottom, five ribbon colours)
+WAVE_PALETTES = (
+    ((22, 18, 64), (92, 40, 130),
+     ((255, 120, 170), (120, 200, 255), (190, 140, 255), (255, 190, 120), (120, 240, 200))),
+    ((6, 24, 64), (12, 96, 128),
+     ((64, 160, 255), (40, 200, 220), (110, 232, 232), (120, 180, 255), (186, 242, 255))),
+    ((54, 14, 66), (170, 54, 74),
+     ((255, 140, 90), (255, 96, 120), (255, 192, 110), (222, 90, 154), (255, 218, 140))),
+    ((8, 40, 34), (22, 104, 72),
+     ((120, 240, 170), (70, 200, 140), (184, 250, 204), (90, 222, 202), (214, 255, 170))),
+)
+
+
 class Backgrounds:
     # the order LEFT/RIGHT steps through them
     SKY, GREEN, NIGHT, WAVES = range(4)
     COUNT = 4
 
-    WAVE_LAYERS = (  # pen, phase, resting height, amplitude
-        (color.rgb(255, 120, 170), 0.0, 58.0, 22.0),
-        (color.rgb(120, 200, 255), 1.4, 92.0, 26.0),
-        (color.rgb(190, 140, 255), 2.8, 128.0, 30.0),
-        (color.rgb(255, 190, 120), 4.2, 166.0, 26.0),
-        (color.rgb(120, 240, 200), 5.6, 204.0, 22.0),
+    WAVE_LAYERS = (  # phase, resting height, amplitude
+        (0.0, 58.0, 22.0),
+        (1.4, 92.0, 26.0),
+        (2.8, 128.0, 30.0),
+        (4.2, 166.0, 26.0),
+        (5.6, 204.0, 22.0),
     )
 
     def __init__(self):
         self.current = self.SKY
         self.hint_until = 0
         self.sky = gradient(SKY_TOP, SKY_BOTTOM)
+        self.wave_skies = [gradient(top, bottom) for top, bottom, _ in WAVE_PALETTES]
+        self.wave_pens = [[color.rgb(*rgb) for rgb in pens] for _, _, pens in WAVE_PALETTES]
+        self.wave_palette = 0
         self.light = gradient((248, 250, 252), (236, 241, 247))
         self.night = gradient((38, 20, 78), (88, 38, 120))
-        self.wave_sky = gradient((22, 18, 64), (92, 40, 130))
-        self.green_tiles = contribution_tiles(
-            [color.rgb(172, 238, 187), color.rgb(74, 194, 107), color.rgb(45, 164, 78), color.rgb(17, 99, 41)],
-            weights=(45, 70, 88, 96),
-        )
-        self.night_tiles = contribution_tiles(
-            [color.rgb(104, 64, 168), color.rgb(139, 92, 214), color.rgb(214, 96, 172), color.rgb(255, 160, 120)],
-            weights=(40, 66, 86, 95),
-        )
+        self.tile_size = 0
+        self.select_down = 0
+        self.build_tiles()
 
     def update(self, now):
         step = 0
@@ -705,6 +724,30 @@ class Backgrounds:
         if step:
             self.current = (self.current + step) % self.COUNT
             self.hint_until = now + BACKGROUND_HINT_MS
+        self.update_variant(now)
+
+    def update_variant(self, now):
+        """A quick SELECT tap changes the look of the current background.
+
+        The tile backgrounds step through TILE_SIZES and the waves step through
+        WAVE_PALETTES; the sky has a single look.
+        """
+        if self.current == self.SKY:
+            return
+        if badge.pressed(BUTTON_SELECT):
+            self.select_down = now
+        elif badge.released(BUTTON_SELECT) and now - self.select_down < TILE_TAP_MS:
+            if self.current == self.WAVES:
+                self.wave_palette = (self.wave_palette + 1) % len(WAVE_PALETTES)
+            else:
+                self.tile_size = (self.tile_size + 1) % len(TILE_SIZES)
+                self.build_tiles()
+            self.hint_until = now + BACKGROUND_HINT_MS
+
+    def build_tiles(self):
+        cell, gap = TILE_SIZES[self.tile_size]
+        self.green_tiles = contribution_tiles(GREEN_PALETTE, GREEN_WEIGHTS, cell, gap)
+        self.night_tiles = contribution_tiles(NIGHT_PALETTE, NIGHT_WEIGHTS, cell, gap)
 
     def draw(self, now, mona):
         if self.current == self.SKY:
@@ -722,7 +765,7 @@ class Backgrounds:
             fill_bands(self.night)
             self.draw_tiles(self.night_tiles)
         else:
-            fill_bands(self.wave_sky)
+            fill_bands(self.wave_skies[self.wave_palette])
             self.draw_waves(now)
         if now < self.hint_until:
             self.draw_page_dots()
@@ -735,7 +778,8 @@ class Backgrounds:
 
     def draw_waves(self, now):
         t = now / 1000
-        for pen, phase, height, amplitude in self.WAVE_LAYERS:
+        pens = self.wave_pens[self.wave_palette]
+        for pen, (phase, height, amplitude) in zip(pens, self.WAVE_LAYERS):
             points = []
             widths = []
             for i in range(WAVE_POINTS):
