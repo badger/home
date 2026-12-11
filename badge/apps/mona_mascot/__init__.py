@@ -17,6 +17,8 @@ APP_DIR = "/system/apps/mona_mascot"
 os.chdir(APP_DIR)
 sys.path.insert(0, APP_DIR)
 
+from badgeware import State
+
 # ---------------------------------------------------------------------------
 # Palette
 # ---------------------------------------------------------------------------
@@ -27,6 +29,8 @@ SCLERA = color.rgb(253, 226, 238)
 IRIS_GLOW = color.rgb(78, 48, 128)
 IRIS_GLOW_LIGHT = color.rgb(112, 78, 170)
 WHITE = color.rgb(255, 255, 255)
+DROOL = color.rgb(200, 230, 255)
+DROOL_EDGE = color.rgb(110, 165, 225)
 WHITE_FAINT = color.rgb(255, 255, 255, 90)
 NECK_SHADOW = color.rgb(10, 5, 24, 90)
 GOLD = color.rgb(255, 205, 40)
@@ -312,6 +316,10 @@ class Mona:
         self.party = False
         self.party_since = 0
 
+        self.energy = 0.0  # latest swing size, in g
+        self.sleepy = 0.0  # 0 awake .. 1 asleep
+        self.droop = 0.0  # pixels the head sinks while sleepy
+        self.shake = 0.0  # extra yaw target while shaking off sleep
         self.walk_x = 0.0  # pixels Mona has strolled off to the right
         self.hop = 0.0
 
@@ -380,7 +388,7 @@ class Mona:
         # the head lags behind a swing, so it is pushed the opposite way
         self.yaw_v -= swing_x * KICK * dt * 10
         self.pitch_v += swing_z * KICK * dt * 10
-        self.yaw_v += (SPRING * (self.look_yaw - self.yaw) - DAMPING * self.yaw_v) * dt
+        self.yaw_v += (SPRING * (self.look_yaw + self.shake - self.yaw) - DAMPING * self.yaw_v) * dt
         self.pitch_v += (SPRING * (self.look_pitch - self.pitch) - DAMPING * self.pitch_v) * dt
 
     def step_party(self, now, dt):
@@ -413,6 +421,7 @@ class Mona:
 
         swing_x, swing_y, swing_z, flipped = self.read_motion(dt)
         energy = math.sqrt(swing_x * swing_x + swing_y * swing_y + swing_z * swing_z)
+        self.energy = energy
         dizzy = self.update_dizzy(now, dt, energy, flipped)
         if not dizzy:
             self.pick_glance(now)
@@ -505,7 +514,7 @@ def draw_swirl(mona, cx, cy):
 def draw_mouth(mona, cx, cy, scale):
     """A smile that shrinks and wobbles into a queasy wave while dizzy."""
     env = mona.dizzy_env
-    half = (12.5 - 3.0 * env) * scale
+    half = (12.5 - 3.0 * env - 4.0 * mona.sleepy) * scale
     # a plain smile needs few points; the queasy wave needs more
     steps = 12 if env > 0 else 6
     points = []
@@ -518,6 +527,28 @@ def draw_mouth(mona, cx, cy, scale):
         widths.append(1.6 + 0.5 * env - 0.6 * u * u)
     screen.pen = INK
     screen.shape(ribbon(points, widths))
+    if mona.sleepy >= 1.0:
+        draw_drool(cx + half * 0.5, cy + 1.5, scale)
+
+
+def draw_drool(x, y, scale):
+    """A drop of drool that swells from the corner of her mouth, drips and starts again."""
+    t = (badge.ticks % DROOL_MS) / DROOL_MS
+    length = 14 * scale * min(1.0, t / 0.7)
+    drop = 3.2 * scale * (0.4 + 0.6 * min(1.0, t / 0.7))
+    fall = max(0.0, t - 0.7) / 0.3 * 10 * scale
+    if t > 0.7:
+        # the drop lets go and falls while a new bead forms
+        disc(x, y + length + fall, drop * 0.8, drop, DROOL_EDGE)
+        disc(x, y + length + fall, drop * 0.8 - 1, drop - 1, DROOL)
+        length = 4 * scale
+        drop = 2 * scale
+    screen.pen = DROOL_EDGE
+    screen.shape(ribbon([(x, y), (x, y + length)], [2.4, 2.4]))
+    screen.pen = DROOL
+    screen.shape(ribbon([(x, y), (x, y + length)], [1.2, 1.2]))
+    disc(x, y + length, drop, drop * 1.2, DROOL_EDGE)
+    disc(x, y + length, drop - 1, drop * 1.2 - 1, DROOL)
 
 
 def head_layout(mona):
@@ -528,7 +559,7 @@ def head_layout(mona):
     # turning the head narrows it a touch, which sells the turn
     width = HEAD_W * (1 - HEAD_TURN_NARROWING * abs(mona.yaw) / YAW_LIMIT)
     head_x = (screen.width - width) / 2 + head_dx + mona.walk_x
-    head_y = HEAD_TOP + head_dy - mona.hop
+    head_y = HEAD_TOP + head_dy - mona.hop + mona.droop
 
     # the face slides a few pixels inside the shell, which gives the parallax
     face_dx = clamp(mona.yaw * FACE_SHIFT_X, FACE_LIMIT)
@@ -574,7 +605,7 @@ def draw_mona(mona, now):
     features_dx = head_dx + face_dx + mona.yaw * EYE_SHIFT_X
     features_y = head_y + face_dy + EYE_Y + mona.pitch * EYE_SHIFT_Y
     features_x = (screen.width - HEAD_W) / 2 + (HEAD_W - width) / 2 + mona.walk_x
-    closed = mona.blink_amount(now)
+    closed = max(mona.blink_amount(now), mona.sleepy * 1.2)
     for eye_x in EYE_X:
         draw_eye(mona, features_x + eye_x * scale + features_dx, features_y, closed)
     draw_mouth(mona, features_x + MOUTH_X * scale + features_dx, features_y + MOUTH_DY, scale)
@@ -688,6 +719,18 @@ WALK_TAPS = 6
 WALK_TAP_GAP_MS = 600
 WALK_MS = 1800
 WALK_HOP = 5
+# falling asleep after a minute of stillness, waking with a startle
+SLEEP_AFTER_MS = 60000
+SLEEP_FALL_MS = 3500
+SLEEP_WAKE_MS = 350
+SLEEP_MOTION = 0.08  # swing energy (g) that counts as being picked up
+WAKE_SHAKE_MS = 1100  # head shake while trying to stay awake
+WAKE_SHAKE_YAW = 25.0
+WAKE_SHAKE_HZ = 3.0
+SLEEP_DROOP = 9  # pixels the head sinks
+DROOL_MS = 3200
+SLEEP_DIM = 0.3  # backlight multiplier while asleep
+SETTINGS_KEY = "mona_mascot"
 WAVE_REST_MS = 2000  # no waving for this long after Mona walks back
 WALK_STEP_MS = 260
 TILE_TAP_MS = 500  # shorter than the lock hold, so a tap never fights it
@@ -730,7 +773,25 @@ class Backgrounds:
         self.night = gradient((38, 20, 78), (88, 38, 120))
         self.tile_size = 0
         self.select_down = 0
+        self.load()
         self.build_tiles()
+
+    def load(self):
+        """Restore the background, tile size and wave palette from the last visit."""
+        saved = {"background": 0, "tile": 0, "palette": 0}
+        try:
+            State.load(SETTINGS_KEY, saved)
+        except Exception:
+            return
+        self.current = saved["background"] % self.COUNT
+        self.tile_size = saved["tile"] % len(TILE_SIZES)
+        self.wave_palette = saved["palette"] % len(WAVE_PALETTES)
+
+    def save(self):
+        try:
+            State.save(SETTINGS_KEY, {"background": self.current, "tile": self.tile_size, "palette": self.wave_palette})
+        except Exception:
+            pass
 
     def update(self, now):
         step = 0
@@ -741,6 +802,7 @@ class Backgrounds:
         if step:
             self.current = (self.current + step) % self.COUNT
             self.hint_until = now + BACKGROUND_HINT_MS
+            self.save()
         self.update_variant(now)
 
     def update_variant(self, now):
@@ -760,6 +822,7 @@ class Backgrounds:
                 self.tile_size = (self.tile_size + 1) % len(TILE_SIZES)
                 self.build_tiles()
             self.hint_until = now + BACKGROUND_HINT_MS
+            self.save()
 
     def build_tiles(self):
         cell, gap = TILE_SIZES[self.tile_size]
@@ -874,6 +937,93 @@ class Walkabout:
     @property
     def busy(self):
         return self.away or self.progress > 0.0
+
+
+def set_dim(factor):
+    """Scale the backlight; a quiet no-op if the firmware has no backlight control."""
+    global base_backlight
+    try:
+        from badgeware import get_backlight, set_backlight
+
+        if base_backlight is None:
+            base_backlight = get_backlight()
+        set_backlight(base_backlight * factor)
+    except Exception:
+        pass
+
+
+base_backlight = None
+
+
+class Sleepy:
+    """After a minute without buttons or movement Mona nods off; picking her up wakes her with a startle."""
+
+    BUTTONS = (BUTTON_UP, BUTTON_DOWN, BUTTON_LEFT, BUTTON_RIGHT, BUTTON_SELECT)
+
+    def __init__(self):
+        self.last_active = badge.ticks
+        self.dimmed = False
+        self.nodded_off = False
+        self.shake_start = -WAKE_SHAKE_MS
+        self.last_tick = badge.ticks
+
+    def active(self, mona):
+        if mona.energy > SLEEP_MOTION or mona.party:
+            return True
+        for button in self.BUTTONS:
+            if badge.pressed(button) or badge.held(button):
+                return True
+        return False
+
+    def drowsy(self, now):
+        return now - self.last_active > SLEEP_AFTER_MS
+
+    def update(self, now, mona):
+        dt = min(now - self.last_tick, 50)
+        self.last_tick = now
+
+        if self.active(mona):
+            if self.nodded_off:
+                self.nodded_off = False
+                self.shake_start = now  # shakes her head to stay awake
+            self.last_active = now
+            if self.dimmed:
+                self.dimmed = False
+                set_dim(1.0)
+
+        if self.drowsy(now) and (mona.sleepy > 0 or not tentacles.waving(now)):
+            mona.sleepy = min(1.0, mona.sleepy + dt / SLEEP_FALL_MS)
+        else:
+            mona.sleepy = max(0.0, mona.sleepy - dt / SLEEP_WAKE_MS)
+
+        if mona.sleepy > 0.5:
+            self.nodded_off = True
+            mona.aim_yaw = mona.aim_pitch = 0.0
+            mona.next_glance = now + 1000
+        t = now - self.shake_start
+        if 0 <= t < WAKE_SHAKE_MS:
+            fade = 1 - t / WAKE_SHAKE_MS
+            mona.shake = WAKE_SHAKE_YAW * fade * math.sin(t / 1000 * WAKE_SHAKE_HZ * 2 * math.pi)
+        else:
+            mona.shake = 0.0
+        breathing = 1.5 * math.sin(now / 700)
+        mona.droop = mona.sleepy * (SLEEP_DROOP + breathing)
+
+        if mona.sleepy >= 1.0 and not self.dimmed:
+            self.dimmed = True
+            set_dim(SLEEP_DIM)
+
+    def draw(self, now, mona):
+        """Little Zs drifting up from her head while she sleeps."""
+        if mona.sleepy < 1.0 or mona.walk_x != 0:
+            return
+        for i in range(3):
+            t = ((now + i * 1000) % 3000) / 3000
+            size = 6 + 8 * t
+            x = screen.width - 62 + t * 20 + i * 4
+            y = 96 - t * 70
+            screen.pen = color.rgb(26, 15, 42, int(255 * (1 - t)))
+            screen.shape(ribbon([(x, y), (x + size, y), (x, y + size), (x + size, y + size)], [2.2] * 4))
 
 
 class Lock:
@@ -1049,6 +1199,7 @@ lock = Lock()
 backgrounds = Backgrounds()
 tentacles = Tentacles()
 walkabout = Walkabout()
+sleepy = Sleepy()
 party = Party()
 debug = DebugOverlay()
 
@@ -1061,22 +1212,26 @@ def update():
 
     backgrounds.draw(now, mona)
     walkabout.update(now, mona, backgrounds.current == backgrounds.SKY and not lock.locked)
+    sleepy.update(now, mona)
     mona.update(now)
     if not walkabout.gone:
         draw_mona(mona, now)
-        tentacles.update(now, mona, lock.locked or walkabout.busy)
+        tentacles.update(now, mona, lock.locked or walkabout.busy or sleepy.drowsy(now))
         if mona.walk_x == 0:
             tentacles.draw(now, mona)
 
     party.update(now, mona, lock.locked)
     if mona.dizzy_env > 0 and mona.walk_x == 0:
         draw_dizzy_stars(mona)
+    sleepy.draw(now, mona)
     lock.draw(now)
     debug.update(now, badge.ticks - now, lock.locked)
 
 
 def on_exit():
     badge.caselights(0)
+    if sleepy.dimmed:
+        set_dim(1.0)
     badge.default_clear = previous_clear
     badge.mode(LORES | VSYNC)
 
