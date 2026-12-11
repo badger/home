@@ -3,6 +3,10 @@
 All notable changes to Mona Mimic. New features bump the minor version;
 fixes and tweaks bump the patch version.
 
+## Unreleased
+
+- Restored the 48x48 menu icon from 1.0.0 for a sharper image on the badge.
+
 ## 1.0.1 - 2026-12-11
 
 Aligned with the badger/home contributing guide.
