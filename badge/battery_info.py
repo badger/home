@@ -7,6 +7,8 @@ MIN_SPAN = 900
 MIN_DROP = 2
 MIN_VALID_TIME = 1700000000
 RISE_RESET = 3
+LOG_MAX_GAP = 1800
+MAX_HOURS = 99
 
 
 class BatteryLog:
@@ -39,7 +41,7 @@ class BatteryLog:
         percent = max(0, min(100, int(percent)))
         if self.samples:
             last_time, last_percent = self.samples[-1]
-            if now < last_time or percent - last_percent >= RISE_RESET:
+            if now < last_time or now - last_time > LOG_MAX_GAP or percent - last_percent >= RISE_RESET:
                 self.reset()
             elif now - last_time < SAMPLE_SECONDS:
                 return False
@@ -72,7 +74,10 @@ class BatteryLog:
         rate = self.rate()
         if rate is None:
             return None
-        return int(max(0, percent) / rate * 60)
+        minutes = int(max(0, percent) / rate * 60)
+        if minutes > MAX_HOURS * 60:
+            return None
+        return minutes
 
 
 def format_duration(minutes):
@@ -181,7 +186,7 @@ def sample(badge, now):
 
 
 USAGE_KEY = "battery_usage"
-MAX_GAP = 300
+USAGE_MAX_GAP = 300
 MIN_ROW_SECONDS = 600
 
 _usage = None
@@ -214,7 +219,7 @@ def record_usage(now, percent, charging, app, backlight, case_on):
     if charging or previous is None:
         return False
     secs = now - previous[0]
-    if secs <= 0 or secs > MAX_GAP:
+    if secs <= 0 or secs > USAGE_MAX_GAP:
         return False
     drop = max(0, previous[1] - percent)
     usage = get_usage()

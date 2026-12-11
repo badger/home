@@ -164,6 +164,16 @@ class SharedRuntimeTests(unittest.TestCase):
         self.assertAlmostEqual(rows[0][2], 10)
         self.assertIn("Backlight 100%+", be.usage_tip())
 
+    def test_clock_jump_resets_log_and_tiny_rate_is_not_shown(self):
+        log = be.BatteryLog()
+        log.add(T0, 80, False)
+        log.add(T0 + 120, 79, False)
+        log.add(T0 + 120 + be.LOG_MAX_GAP + 1, 78, False)
+        self.assertEqual(len(log.samples), 1)
+        slow = be.BatteryLog([(T0, 90), (T0 + 3600 * 24 * 30, 88)])
+        self.assertIsNone(slow.minutes_left(88))
+        self.assertEqual(be.status_text(slow, 88, False), "Learning...")
+
 
 if __name__ == "__main__":
     unittest.main()
