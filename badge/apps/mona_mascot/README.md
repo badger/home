@@ -15,7 +15,7 @@ follows the badge when you move it.
   Dizziness then rests for about 9 seconds. Turning the badge upside down always triggers it.
 - Her face, shell and the logo backdrop sit on separate layers that slide by different amounts, giving a parallax depth effect.
 - Every so often a tentacle rises from a bottom corner and waves hello.
-- Leave the badge still for a minute (after any wave finishes, and no more waves while she sleeps) and Mona nods off: her head sinks, her eyes close, she drools a little, little Zs drift up and the screen dims. Press a button or pick the badge up and she wakes and shakes her head a few times, trying to stay awake.
+- Leave the badge still for a minute (after any wave finishes, and no more waves while she sleeps) and Mona nods off: her head sinks, her eyes close, she drools a little, little Zs drift up and the screen dims. Press a button or pick the badge up and she wakes and shakes her head a few times, trying to stay awake. If she sleeps for another minute, she starts counting sheep that hop over her head (with dangling legs), and a counter keeps score.
 - Mona remembers your background, square size and wave palette next time you open the app.
 
 ### Controls

@@ -30,6 +30,8 @@ IRIS_GLOW = color.rgb(78, 48, 128)
 IRIS_GLOW_LIGHT = color.rgb(112, 78, 170)
 WHITE = color.rgb(255, 255, 255)
 DROOL = color.rgb(200, 230, 255)
+SHEEP_WOOL = color.rgb(245, 245, 250)
+SHEEP_LEG = color.rgb(40, 28, 56)
 DROOL_EDGE = color.rgb(110, 165, 225)
 WHITE_FAINT = color.rgb(255, 255, 255, 90)
 NECK_SHADOW = color.rgb(10, 5, 24, 90)
@@ -321,6 +323,8 @@ class Mona:
         self.droop = 0.0  # pixels the head sinks while sleepy
         self.shake = 0.0  # extra yaw target while shaking off sleep
         self.walk_x = 0.0  # pixels Mona has strolled off to the right
+        self.walk_y = 0.0  # pixels the head is shifted vertically while peeking in
+        self.peek = 0  # 0 none, 1 head only from below, 2 hanging upside down from the top
         self.hop = 0.0
 
     # -- sensing ----------------------------------------------------------
@@ -559,7 +563,7 @@ def head_layout(mona):
     # turning the head narrows it a touch, which sells the turn
     width = HEAD_W * (1 - HEAD_TURN_NARROWING * abs(mona.yaw) / YAW_LIMIT)
     head_x = (screen.width - width) / 2 + head_dx + mona.walk_x
-    head_y = HEAD_TOP + head_dy - mona.hop + mona.droop
+    head_y = HEAD_TOP + head_dy - mona.hop + mona.droop + mona.walk_y
 
     # the face slides a few pixels inside the shell, which gives the parallax
     face_dx = clamp(mona.yaw * FACE_SHIFT_X, FACE_LIMIT)
@@ -589,15 +593,57 @@ def blit_around(sprite, x, y, width, hole):
     screen.clip = saved_clip
 
 
+def flip_blit(sprite, x, y, width=None):
+    """Blit a sprite upside down with its top-left at x, y."""
+    screen.blit(sprite, rect(x, y, width or sprite.width, -sprite.height))
+
+
+def draw_upside_down(mona, now):
+    """Mona hanging head first from the top edge, her face turned the right way for the viewer."""
+    top = mona.walk_y
+    left = (screen.width - HEAD_W) / 2 + mona.walk_x
+    flip_blit(body_image, left, top + (HEAD_TOP + shell_image.height - BODY_Y) - body_image.height)
+    flip_blit(shell_image, left, top)
+    flip_blit(face_image, left + FACE_X, top + shell_image.height - FACE_Y - face_image.height)
+
+    eye_y = top + shell_image.height - EYE_Y
+    closed = mona.blink_amount(now)
+    for eye_x in EYE_X:
+        cx = left + eye_x
+        if closed > 0.6:
+            screen.pen = INK
+            screen.shape(ribbon([(cx - 18 + k * 4.5, eye_y - 4 - 5 * (1 - (k / 4 - 1) ** 2)) for k in range(9)], [2.0] * 9))
+            continue
+        side = -1 if cx < screen.width / 2 else 1
+        draw_eye_whites(cx, eye_y, -(1.0 - closed * 1.3), side)
+        iy = eye_y + 1
+        disc(cx + IRIS_DX, iy, IRIS_RX, IRIS_RY * (1 - closed), INK)
+        disc(cx + IRIS_DX, iy - IRIS_RY * 0.5, IRIS_RX * 0.78, IRIS_RY * 0.42, IRIS_GLOW)
+        disc(cx + IRIS_DX - 2, iy + IRIS_RY * 0.6, 7.4, 3.6, WHITE)
+    mouth_y = top + shell_image.height - (EYE_Y + MOUTH_DY)
+    points = []
+    widths = []
+    for k in range(7):
+        u = k / 3 - 1
+        points.append((left + MOUTH_X + u * 12.5, mouth_y - (4.0 * (1 - u * u) - 3.0)))
+        widths.append(1.6 - 0.6 * u * u)
+    screen.pen = INK
+    screen.shape(ribbon(points, widths))
+
+
 def draw_mona(mona, now):
+    if mona.peek == 2:
+        draw_upside_down(mona, now)
+        return
     head_x, head_y, width, scale, face_dx, face_dy = head_layout(mona)
     head_dx = mona.yaw * HEAD_SHIFT_X
 
     face_x = head_x + FACE_X * scale + face_dx
     face_y = head_y + FACE_Y + face_dy
 
-    draw_body(head_dx, mona.walk_x, mona.hop)
-    disc(screen.width / 2 + head_dx * 0.6 + mona.walk_x, head_y + shell_image.height + 4, 26 * scale, 9, NECK_SHADOW)
+    if mona.peek == 0:
+        draw_body(head_dx, mona.walk_x, mona.hop)
+        disc(screen.width / 2 + head_dx * 0.6 + mona.walk_x, head_y + shell_image.height + 4, 26 * scale, 9, NECK_SHADOW)
     blit_around(shell_image, head_x, head_y, width, solid_hole(face_x, face_y, scale, FACE_SOLID))
     screen.blit(face_image, rect(face_x, face_y, face_image.width * scale, face_image.height))
 
@@ -719,6 +765,14 @@ WALK_TAPS = 6
 WALK_TAP_GAP_MS = 600
 WALK_MS = 1800
 WALK_HOP = 5
+PEEK_EVERY_MS = 30000  # how long she stays away before each peek
+PEEK_MS = 3600
+PEEK_SHOW = 0.6  # fraction of the head that pokes in from below
+PEEK_TOP_SHOW = 0.85  # fraction of the upside-down head that hangs in
+PEEK_SIDE_SHOW = 0.5  # fraction of her that leans in from a side
+SHEEP_AFTER_MS = 60000  # asleep this long before she starts counting sheep
+SHEEP_JUMP_MS = 2600
+SHEEP_GAP_MS = 500
 # falling asleep after a minute of stillness, waking with a startle
 SLEEP_AFTER_MS = 60000
 SLEEP_FALL_MS = 3500
@@ -890,6 +944,10 @@ class Walkabout:
         self.away = False
         self.pending = False
         self.progress = 0.0  # 0 = home, 1 = off screen
+        self.gone_at = 0
+        self.peek_start = None
+        self.peek_edge = 0
+        self.next_peek = 0
         self.last_tick = badge.ticks
 
     def update(self, now, mona, on_sky):
@@ -927,12 +985,68 @@ class Walkabout:
 
         eased = self.progress * self.progress * (3 - 2 * self.progress)
         mona.walk_x = eased * (screen.width / 2 + HEAD_W)
+        mona.walk_y = 0.0
+        mona.peek = 0
+        if self.progress >= 1.0:
+            self.update_peek(now, mona)
+        else:
+            self.peek_start = None
+            self.next_peek = now + PEEK_EVERY_MS
         walking = 0.0 < self.progress < 1.0
         mona.hop = WALK_HOP * abs(math.sin(now * math.pi / WALK_STEP_MS)) if walking else 0.0
 
+    def update_peek(self, now, mona):
+        """Every 30 s while she is away Mona pokes her head in from a random edge to see if she is wanted."""
+        if self.peek_start is None and now >= self.next_peek:
+            edges = [e for e in range(4) if e != self.peek_edge]
+            self.peek_edge = edges[random.randint(0, len(edges) - 1)]
+            self.peek_start = now
+            self.next_peek = now + PEEK_EVERY_MS
+        if self.peek_start is None:
+            return
+        t = now - self.peek_start
+        if t >= PEEK_MS:
+            self.peek_start = None
+            return
+        slide = PEEK_MS * 0.2
+        a = min(1.0, t / slide, (PEEK_MS - t) / slide)
+        a = a * a * (3 - 2 * a)
+        # a gentle look-around while she is in view
+        bob = math.sin(t / 300) * 3 * a
+
+        edge = self.peek_edge  # 0 left, 1 right, 2 top, 3 bottom
+        head_h = shell_image.height
+        if edge < 2:
+            # she leans in around the corner, body and all, looking at the screen
+            shown = HEAD_W * (PEEK_SIDE_SHOW - 0.5)
+            hidden = -HEAD_W * 0.55
+            x = hidden + (shown - hidden) * a
+            mona.walk_x = x - screen.width / 2 if edge == 0 else screen.width / 2 - x
+            mona.hop = 0.0
+            mona.aim_yaw = GLANCE_YAW if edge == 0 else -GLANCE_YAW
+        elif edge == 2:
+            # hanging upside down from the top edge
+            mona.peek = 2
+            shown, hidden = -head_h * (1 - PEEK_TOP_SHOW), -head_h - 6
+            mona.walk_y = hidden + (shown - hidden) * a
+            mona.walk_x = bob * 3
+            mona.aim_yaw = 0.0
+        else:
+            mona.peek = 1
+            shown, hidden = screen.height - head_h * PEEK_SHOW, screen.height + 6
+            mona.walk_y = hidden + (shown - hidden) * a - HEAD_TOP
+            mona.walk_x = bob * 3
+            mona.aim_yaw = 0.0
+        mona.aim_pitch = 0.0
+        mona.next_glance = now + 500
+
+    @property
+    def peeking(self):
+        return self.peek_start is not None
+
     @property
     def gone(self):
-        return self.progress >= 1.0
+        return self.progress >= 1.0 and not self.peeking
 
     @property
     def busy(self):
@@ -955,6 +1069,20 @@ def set_dim(factor):
 base_backlight = None
 
 
+def draw_sheep(x, y, scale, step):
+    """A small side-on sheep facing right; its legs dangle and sway as it leaps."""
+    screen.pen = SHEEP_LEG
+    for i, hip in enumerate((-9, -3, 4, 10)):
+        sway = math.sin(step + i * 1.6) * 5 * scale
+        top = (x + hip * scale, y + 6 * scale)
+        knee = (top[0] + sway * 0.5, top[1] + 5 * scale)
+        foot = (top[0] + sway, top[1] + 11 * scale)
+        screen.shape(ribbon([top, knee, foot], [2.4 * scale, 2.2 * scale, 3.2 * scale]))
+    disc(x + 17 * scale, y - 1 * scale, 5.5 * scale, 5 * scale, SHEEP_LEG)
+    for ox, oy, r in ((-10, 0, 7), (-3, -4, 8), (5, -3, 8), (11, 1, 7), (0, 3, 9), (-6, 3, 8)):
+        disc(x + ox * scale, y + oy * scale, r * scale, r * scale, SHEEP_WOOL)
+
+
 class Sleepy:
     """After a minute without buttons or movement Mona nods off; picking her up wakes her with a startle."""
 
@@ -965,10 +1093,14 @@ class Sleepy:
         self.dimmed = False
         self.nodded_off = False
         self.shake_start = -WAKE_SHAKE_MS
+        self.asleep_since = None
+        self.sheep_count = 0
+        self.sheep_start = 0
+        self.sheep_counted = False
         self.last_tick = badge.ticks
 
     def active(self, mona):
-        if mona.energy > SLEEP_MOTION or mona.party:
+        if mona.energy > SLEEP_MOTION or mona.party or walkabout.away:
             return True
         for button in self.BUTTONS:
             if badge.pressed(button) or badge.held(button):
@@ -983,6 +1115,8 @@ class Sleepy:
         self.last_tick = now
 
         if self.active(mona):
+            self.asleep_since = None
+            self.sheep_count = 0
             if self.nodded_off:
                 self.nodded_off = False
                 self.shake_start = now  # shakes her head to stay awake
@@ -1009,13 +1143,54 @@ class Sleepy:
         breathing = 1.5 * math.sin(now / 700)
         mona.droop = mona.sleepy * (SLEEP_DROOP + breathing)
 
+        if mona.sleepy >= 1.0:
+            if self.asleep_since is None:
+                self.asleep_since = now
+            elif now - self.asleep_since > SHEEP_AFTER_MS:
+                self.update_sheep(now)
+        else:
+            self.asleep_since = None
+
         if mona.sleepy >= 1.0 and not self.dimmed:
             self.dimmed = True
             set_dim(SLEEP_DIM)
 
+    def counting(self, now):
+        return self.asleep_since is not None and now - self.asleep_since > SHEEP_AFTER_MS
+
+    def update_sheep(self, now):
+        """One sheep at a time leaps over her head; the count goes up as it clears her."""
+        cycle = SHEEP_JUMP_MS + SHEEP_GAP_MS
+        phase = (now - self.asleep_since - SHEEP_AFTER_MS) % cycle
+        self.sheep_phase = phase / SHEEP_JUMP_MS
+        index = (now - self.asleep_since - SHEEP_AFTER_MS) // cycle
+        if self.sheep_phase >= 0.5 and index >= self.sheep_count:
+            self.sheep_count = index + 1
+
+    def draw_sheep_counter(self, now):
+        phase = (now - self.asleep_since - SHEEP_AFTER_MS) % (SHEEP_JUMP_MS + SHEEP_GAP_MS) / SHEEP_JUMP_MS
+        if phase < 1.0:
+            x = -24 + phase * (screen.width + 48)
+            lift = math.sin(phase * math.pi)
+            y = 74 - 52 * lift
+            draw_sheep(x, y, 1.0, phase * 14)
+        label = "x %d" % self.sheep_count
+        screen.font = font.nope
+        width = 36 + screen.measure_text(label)[0]
+        screen.pen = color.rgb(255, 255, 255, 235)
+        screen.shape(shape.rounded_rectangle(3, 3, width + 2, 26, 9))
+        screen.pen = color.rgb(96, 78, 170, 245)
+        screen.shape(shape.rounded_rectangle(5, 5, width - 2, 22, 7))
+        draw_sheep(20, 15, 0.55, 0)
+        screen.pen = color.rgb(240, 244, 255)
+        screen.text(label, 36, 10)
+
     def draw(self, now, mona):
         """Little Zs drifting up from her head while she sleeps."""
         if mona.sleepy < 1.0 or mona.walk_x != 0:
+            return
+        if self.counting(now):
+            self.draw_sheep_counter(now)
             return
         for i in range(3):
             t = ((now + i * 1000) % 3000) / 3000
@@ -1217,7 +1392,7 @@ def update():
     if not walkabout.gone:
         draw_mona(mona, now)
         tentacles.update(now, mona, lock.locked or walkabout.busy or sleepy.drowsy(now))
-        if mona.walk_x == 0:
+        if mona.walk_x == 0 and not walkabout.peeking:
             tentacles.draw(now, mona)
 
     party.update(now, mona, lock.locked)
