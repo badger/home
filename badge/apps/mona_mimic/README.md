@@ -2,6 +2,19 @@
 
 Mona Mimic is a memory game where you repeat the badge's rear-light directions with Mona.
 
+![Mona Mimic showing a RIGHT cue](mona_mimic_screenshot.png)
+
+## Controls
+
+| Button | Action |
+| --- | --- |
+| **LEFT** / **RIGHT** (start screen) | Choose **1 PLAYER** or **2 PLAYERS** |
+| **SELECT** | Start a game, or retry the same sequence after a mistake |
+| **UP** / **DOWN** / **LEFT** / **RIGHT** | Repeat the sequence when **YOUR TURN** appears |
+| **MENU** (1 player) | Toggle on-screen hints (**HINTS ON** / **LIGHTS ONLY**) |
+| **BACK** | Return to the start screen |
+| **HOME** | Leave the app |
+
 ## How to play
 
 On the start screen, press **LEFT** or **RIGHT** to choose **1 PLAYER** or
@@ -56,9 +69,14 @@ lives in `game.py`.
 
 ## Requirements
 
-No network, credentials or extra hardware are needed. The artwork is adapted
-from the Mona Mascot app and dressed up as a mime; the menu icon shows the same
-mime Mona.
+No network, credentials or extra hardware are needed. Turn the badge over (or
+use two players) to see the case lights.
+
+## Credits
+
+All code and artwork were created for this app and are released under the
+repository's MIT License. The mime Mona artwork is adapted from the author's
+own Mona Mascot drawings; the menu icon shows the same mime Mona.
 
 ## Versioning
 

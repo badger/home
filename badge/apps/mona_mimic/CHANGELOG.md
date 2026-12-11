@@ -3,6 +3,14 @@
 All notable changes to Mona Mimic. New features bump the minor version;
 fixes and tweaks bump the patch version.
 
+## 1.0.1 - 2026-12-11
+
+Aligned with the badger/home contributing guide.
+
+- Menu icon is now the required 24x24 PNG.
+- Added a gameplay screenshot at the app's 320x240 resolution.
+- README gains a controls table, requirements and credits.
+
 ## 1.0.0 - 2026-12-11
 
 First release.
