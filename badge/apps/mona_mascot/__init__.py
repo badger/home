@@ -36,7 +36,6 @@ SHEEP_WOOL = color.rgb(245, 245, 250)
 SHEEP_LEG = color.rgb(40, 28, 56)
 DROOL_EDGE = color.rgb(110, 165, 225)
 WHITE_FAINT = color.rgb(255, 255, 255, 90)
-NECK_SHADOW = color.rgb(10, 5, 24, 90)
 GOLD = color.rgb(255, 205, 40)
 HUD_DARK = color.rgb(40, 40, 50)
 HUD_LIGHT = color.rgb(170, 175, 180)
@@ -56,7 +55,7 @@ HEAD_W = 223
 BODY_Y = 179
 NECK_OVERLAP = 8  # the neck starts this far above the bottom of the head
 NECK_EASE = 60  # rows over which the neck eases back to the fixed body
-NECK_STRIP = 4  # the neck is drawn in strips this tall; each strip costs one blit
+NECK_STRIP = 2  # the neck is drawn in strips this tall; each strip costs one blit
 
 # the face layer sits inside the shell sprite at this offset
 FACE_X = 34
@@ -725,7 +724,6 @@ def draw_mona(mona, now):
 
     if mona.peek == 0:
         draw_body(head_dx, mona.walk_x, mona.hop)
-        disc(screen.width / 2 + head_dx * 0.6 + mona.walk_x, head_y + shell_image.height + 4, 26 * scale, 9, NECK_SHADOW)
     blit_around(shell_image, head_x, head_y, width, solid_hole(face_x, face_y, scale, FACE_SOLID))
     screen.blit(face_image, rect(face_x, face_y, face_image.width * scale, face_image.height))
 
