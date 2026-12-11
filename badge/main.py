@@ -9,6 +9,20 @@ if wake_reason == powman.WAKE_DOUBLETAP:
 elif wake_reason != powman.WAKE_WATCHDOG:
     launch("/system/apps/startup")
 
+# Log the battery from every frame of every app (launcher included) so the
+# Settings estimate keeps learning; a failure here must never block startup.
+try:
+    import sys
+    import time
+
+    if "/system" not in sys.path:
+        sys.path.append("/system")
+    import battery_info
+
+    battery_info.install(badge, time.time)
+except Exception:  # noqa: BLE001
+    pass
+
 # Eat the wakeup button press to prevent it leaking into the menu
 badge.poll()
 while badge.pressed() or badge.held() or badge.released():

@@ -1,5 +1,13 @@
+import sys
+import time
+
 import hints
-from badgeware import get_backlight, set_backlight
+from badgeware import State, get_backlight, set_backlight
+
+if "/system" not in sys.path:
+    sys.path.append("/system")
+
+import battery_info
 
 try:
     import secrets
@@ -111,6 +119,25 @@ def draw_lock(right, top, pen):
     screen.rectangle(left + 2, top, LOCK_WIDTH - 4, 2)
 
 
+BOLT = (
+    (4, 2),
+    (3, 2),
+    (2, 2),
+    (1, 5),
+    (0, 5),
+    (3, 2),
+    (2, 2),
+    (1, 2),
+    (1, 1),
+)
+
+
+def draw_bolt(right, top):
+    screen.pen = color.rgb(95, 237, 131)
+    for row, (x, w) in enumerate(BOLT):
+        screen.rectangle(right - 6 + x, top + 1 + row, w, 1)
+
+
 def draw_battery(right, top):
     if badge.is_charging():
         level = (badge.ticks / 20) % 100
@@ -118,6 +145,13 @@ def draw_battery(right, top):
         level = badge.battery_level()
     width, height = 22, 11
     left = right - width - 2
+    if badge.is_charging():
+        draw_bolt(left - 4, top)
+    elif battery_info.show_percent():
+        label = f"{max(0, min(100, round(badge.battery_level())))}%"
+        label_width, _ = screen.measure_text(label)
+        screen.pen = white
+        screen.text(label, left - 4 - label_width, top - 4)
     screen.pen = white
     screen.rectangle(left, top, width, height)
     screen.rectangle(left + width, top + 4, 2, 3)
@@ -170,7 +204,9 @@ def fit_tail(text, width, scale):
 
 class SettingsList:
     BACKLIGHT_ROW = len(FIELDS)
-    ROWS = len(FIELDS) + 1
+    BATTERY_ROW = len(FIELDS) + 1
+    PERCENT_ROW = len(FIELDS) + 2
+    ROWS = len(FIELDS) + 3
 
     def __init__(self, values):
         self.values = values
@@ -194,8 +230,14 @@ class SettingsList:
             step = (1 if badge.pressed(BUTTON_RIGHT) else 0) - (1 if badge.pressed(BUTTON_LEFT) else 0)
             if step:
                 self.backlight = set_backlight(self.backlight + step * BACKLIGHT_STEP, save=True)
+        if self.index == self.PERCENT_ROW and (
+            badge.pressed(BUTTON_SELECT) or badge.pressed(BUTTON_LEFT) or badge.pressed(BUTTON_RIGHT)
+        ):
+            battery_info.set_show_percent(not battery_info.show_percent())
         if badge.pressed(BUTTON_BACK):
             reset()
+        if badge.pressed(BUTTON_SELECT) and self.index == self.BATTERY_ROW:
+            return UsageView(self)
         if badge.pressed(BUTTON_SELECT) and self.index < len(FIELDS):
             key, label, _ = FIELDS[self.index]
             if not is_locked(key):
@@ -215,6 +257,12 @@ class SettingsList:
             if row == self.BACKLIGHT_ROW:
                 self.draw_backlight(top, selected)
                 continue
+            if row == self.BATTERY_ROW:
+                self.draw_battery_row(top, selected)
+                continue
+            if row == self.PERCENT_ROW:
+                self.draw_percent_row(top, selected)
+                continue
 
             key, label, secret = FIELDS[row]
             value = self.values[key]
@@ -232,6 +280,12 @@ class SettingsList:
         draw_ribbon("settings")
         if self.index == self.BACKLIGHT_ROW:
             draw_hint("adjust", (BUTTON_LEFT, BUTTON_RIGHT), WIDTH - TITLE_X)
+            return
+        if self.index == self.BATTERY_ROW:
+            draw_hint("usage", (BUTTON_SELECT,), WIDTH - TITLE_X)
+            return
+        if self.index == self.PERCENT_ROW:
+            draw_hint("toggle", (BUTTON_SELECT,), WIDTH - TITLE_X)
             return
         key = FIELDS[self.index][0]
         if self.recently_saved():
@@ -267,8 +321,76 @@ class SettingsList:
         screen.font = value_font
         screen.text(f"{self.backlight}%", bar_left + BAR_WIDTH + 10, top + 16)
 
+    def draw_battery_row(self, top, selected):
+        charging = badge.is_charging()
+        percent = badge.battery_level()
+        screen.font = caption_font
+        screen.pen = white if selected else dim_white
+        screen.text("Battery", MARGIN + 10, top + 2)
+        screen.font = value_font
+        screen.pen = white
+        screen.text(battery_info.status_text(battery_info.get_log(), percent, charging), MARGIN + 10, top + 16)
+        screen.text(f"{percent}%", WIDTH - 64, top + 16)
+
+    def draw_percent_row(self, top, selected):
+        screen.font = caption_font
+        screen.pen = white if selected else dim_white
+        screen.text("Battery percentage", MARGIN + 10, top + 2)
+        screen.font = value_font
+        screen.pen = white
+        screen.text("On" if battery_info.show_percent() else "Off", MARGIN + 10, top + 16)
+
     def recently_saved(self):
         return self.saved_at is not None and badge.ticks - self.saved_at < SAVED_MS
+
+
+class UsageView:
+    """Estimated battery drain per app, backlight level and case lights."""
+
+    def __init__(self, parent):
+        self.parent = parent
+
+    def update(self):
+        if badge.pressed(BUTTON_BACK) or badge.pressed(BUTTON_SELECT):
+            return self.parent
+        return self
+
+    def draw(self):
+        sections = (("Apps", "apps"), ("Backlight", "bl"), ("Case lights", "case"))
+        y = FIELD_TOP
+        any_rows = False
+        for title, group in sections:
+            rows = battery_info.usage_rows(group)[:2]
+            if not rows:
+                continue
+            any_rows = True
+            screen.font = caption_font
+            screen.pen = dim_white
+            screen.text(title, MARGIN + 4, y)
+            y += 14
+            screen.font = value_font
+            screen.pen = white
+            for name, hours, rate in rows:
+                label = name if group == "apps" else (name + "%+" if group == "bl" else name)
+                screen.text(fit_tail(label, 130, 1), MARGIN + 10, y)
+                screen.text("%.0f%%/h" % rate, WIDTH - 128, y)
+                screen.pen = dim_white
+                screen.text("%.1fh" % hours, WIDTH - 66, y)
+                screen.pen = white
+                y += 16
+            y += 4
+        if not any_rows:
+            screen.font = value_font
+            screen.pen = white
+            screen.text("Collecting data...", MARGIN + 10, y)
+            screen.pen = dim_white
+            screen.text("Use the badge on battery", MARGIN + 10, y + 16)
+            y += 40
+        screen.font = caption_font
+        screen.pen = color.rgb(95, 237, 131)
+        screen.text(fit_tail(battery_info.usage_tip(), WIDTH - MARGIN * 2 - 8, 1), MARGIN + 4, 192)
+        draw_ribbon("battery usage")
+        draw_hint("back", (BUTTON_BACK,), WIDTH - TITLE_X)
 
 
 class Key:
@@ -407,6 +529,7 @@ screen_state = SettingsList(load_values())
 
 def update():
     global screen_state
+    battery_info.sample(badge, time.time())
     screen_state = screen_state.update()
     screen.pen = black
     screen.clear()

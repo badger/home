@@ -1,4 +1,16 @@
 import math
+import sys
+
+if "/system" not in sys.path:
+    sys.path.append("/system")
+try:
+    import battery_info
+except ImportError:
+    battery_info = None
+
+
+def percent_enabled():
+    return battery_info.show_percent() if battery_info else True
 
 
 def shade(rgb, strength):
@@ -74,12 +86,37 @@ def read_battery():
     return battery["charging"], battery["level"]
 
 
+BOLT = (
+    (4, 2),
+    (3, 2),
+    (2, 2),
+    (1, 5),
+    (0, 5),
+    (3, 2),
+    (2, 2),
+    (1, 2),
+    (1, 1),
+)
+
+
+def draw_bolt(right, top):
+    screen.pen = accent
+    for row, (x, w) in enumerate(BOLT):
+        screen.rectangle(right - 6 + x, top + 1 + row, w, 1)
+
+
 def draw_battery(right, top):
-    charging, level = read_battery()
-    if charging:
-        level = (badge.ticks / 20) % 100
+    charging, real_level = read_battery()
+    level = (badge.ticks / 20) % 100 if charging else real_level
     width, height = 22, 11
     left = right - width - 2
+    label = f"{max(0, min(100, round(real_level)))}%"
+    if charging:
+        draw_bolt(left - 4, top)
+    elif percent_enabled():
+        label_width, _ = screen.measure_text(label)
+        screen.pen = white
+        screen.text(label, left - 4 - label_width, top - 4)
     screen.pen = white
     screen.rectangle(left, top, width, height)
     screen.rectangle(left + width, top + 4, 2, 3)
