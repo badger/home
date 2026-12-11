@@ -143,6 +143,27 @@ class SharedRuntimeTests(unittest.TestCase):
         be._prefs = None
         self.assertFalse(be.show_percent())
 
+    def test_usage_attributes_drain_and_skips_charging_and_gaps(self):
+        be._usage = {"apps": {}, "bl": {}, "case": {}}
+        be._last = None
+        self.assertFalse(be.record_usage(0, 80, False, "menu", 100, False))
+        self.assertTrue(be.record_usage(60, 79, False, "menu", 100, False))
+        self.assertTrue(be.record_usage(120, 79, False, "flappy", 40, True))
+        self.assertFalse(be.record_usage(1000, 70, False, "menu", 40, False))
+        self.assertFalse(be.record_usage(1060, 90, True, "menu", 40, False))
+        self.assertFalse(be.record_usage(1120, 89, False, "menu", 40, False))
+        self.assertEqual(be._usage["apps"]["menu"], [60, 1])
+        self.assertEqual(be._usage["bl"]["100"], [60, 1])
+        self.assertEqual(be._usage["case"]["on"], [60, 0])
+
+    def test_usage_rows_and_tip(self):
+        be._usage = {"apps": {"a": [3600, 10], "b": [3600, 4], "c": [60, 9]},
+                     "bl": {"100": [3600, 12], "25": [3600, 4]}, "case": {}}
+        rows = be.usage_rows("apps")
+        self.assertEqual([r[0] for r in rows], ["a", "b"])
+        self.assertAlmostEqual(rows[0][2], 10)
+        self.assertIn("Backlight 100%+", be.usage_tip())
+
 
 if __name__ == "__main__":
     unittest.main()

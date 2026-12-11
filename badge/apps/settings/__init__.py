@@ -236,6 +236,8 @@ class SettingsList:
             battery_info.set_show_percent(not battery_info.show_percent())
         if badge.pressed(BUTTON_BACK):
             reset()
+        if badge.pressed(BUTTON_SELECT) and self.index == self.BATTERY_ROW:
+            return UsageView(self)
         if badge.pressed(BUTTON_SELECT) and self.index < len(FIELDS):
             key, label, _ = FIELDS[self.index]
             if not is_locked(key):
@@ -280,6 +282,7 @@ class SettingsList:
             draw_hint("adjust", (BUTTON_LEFT, BUTTON_RIGHT), WIDTH - TITLE_X)
             return
         if self.index == self.BATTERY_ROW:
+            draw_hint("usage", (BUTTON_SELECT,), WIDTH - TITLE_X)
             return
         if self.index == self.PERCENT_ROW:
             draw_hint("toggle", (BUTTON_SELECT,), WIDTH - TITLE_X)
@@ -339,6 +342,55 @@ class SettingsList:
 
     def recently_saved(self):
         return self.saved_at is not None and badge.ticks - self.saved_at < SAVED_MS
+
+
+class UsageView:
+    """Estimated battery drain per app, backlight level and case lights."""
+
+    def __init__(self, parent):
+        self.parent = parent
+
+    def update(self):
+        if badge.pressed(BUTTON_BACK) or badge.pressed(BUTTON_SELECT):
+            return self.parent
+        return self
+
+    def draw(self):
+        sections = (("Apps", "apps"), ("Backlight", "bl"), ("Case lights", "case"))
+        y = FIELD_TOP
+        any_rows = False
+        for title, group in sections:
+            rows = battery_info.usage_rows(group)[:2]
+            if not rows:
+                continue
+            any_rows = True
+            screen.font = caption_font
+            screen.pen = dim_white
+            screen.text(title, MARGIN + 4, y)
+            y += 14
+            screen.font = value_font
+            screen.pen = white
+            for name, hours, rate in rows:
+                label = name if group == "apps" else (name + "%+" if group == "bl" else name)
+                screen.text(fit_tail(label, 130, 1), MARGIN + 10, y)
+                screen.text("%.0f%%/h" % rate, WIDTH - 128, y)
+                screen.pen = dim_white
+                screen.text("%.1fh" % hours, WIDTH - 66, y)
+                screen.pen = white
+                y += 16
+            y += 4
+        if not any_rows:
+            screen.font = value_font
+            screen.pen = white
+            screen.text("Collecting data...", MARGIN + 10, y)
+            screen.pen = dim_white
+            screen.text("Use the badge on battery", MARGIN + 10, y + 16)
+            y += 40
+        screen.font = caption_font
+        screen.pen = color.rgb(95, 237, 131)
+        screen.text(fit_tail(battery_info.usage_tip(), WIDTH - MARGIN * 2 - 8, 1), MARGIN + 4, 192)
+        draw_ribbon("battery usage")
+        draw_hint("back", (BUTTON_BACK,), WIDTH - TITLE_X)
 
 
 class Key:

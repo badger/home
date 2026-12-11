@@ -13,3 +13,11 @@ The Battery row shows the remaining battery life as hours and minutes, plus the 
 ## Battery percentage
 
 The Battery percentage row (SELECT, LEFT or RIGHT toggles it) turns the `NN%` label beside the battery icon on or off in the menu and Settings. It is on by default.
+
+## Battery usage
+
+Select the **Battery** row to open a usage view. While the badge runs on
+battery, `battery_info` attributes elapsed time and percent lost to the running
+app, the backlight level and the case lights (saved in `/state/battery_usage.json`).
+The view lists the highest drains in %/h and a tip. These are statistical
+estimates, not measured power, and become useful after a few hours of use.
