@@ -313,6 +313,7 @@ class Mona:
 
         # slow estimate of gravity, in g, from the accelerometer
         self.gx = self.gy = self.gz = None
+        self.was_inverted = False
 
         self.blink_start = -BLINK_MS
         self.blink_next = now + 1800
@@ -348,6 +349,10 @@ class Mona:
 
         # a reading pointing against our gravity estimate means the badge was turned over
         flipped = ax * self.gx + ay * self.gy + az * self.gz < FLIP_DOT
+        # a slow turn drags the gravity estimate along, so also catch the firmware's orientation change
+        inverted = badge.upside_down()
+        flipped = flipped or (inverted and not self.was_inverted)
+        self.was_inverted = inverted
 
         follow = 1 - math.exp(-dt * 1000 / GRAVITY_SMOOTH_MS)
         self.gx += (ax - self.gx) * follow
@@ -380,7 +385,7 @@ class Mona:
         self.next_glance = max(self.next_glance, now + 600)
         return True
 
-    def step_flip(self, now, swing_x, swing_z, flipped):
+    def step_flip(self, now, swing_x, swing_y, flipped):
         """A sharp up/down jolt, not a sideways swing, sends her into a somersault."""
         t = (now - self.flip_start) / FLIP_MS
         if t < 1.0:
@@ -392,8 +397,8 @@ class Mona:
             and not flipped
             and self.dizzy_env == 0.0
             and now - self.flip_start > FLIP_MS + FLIP_COOLDOWN_MS
-            and abs(swing_z) > FLIP_JOLT
-            and abs(swing_z) > FLIP_AXIS_RATIO * abs(swing_x)
+            and abs(swing_y) > FLIP_JOLT
+            and abs(swing_y) > FLIP_AXIS_RATIO * abs(swing_x)
         ):
             self.flip_start = now
             self.flip_t = 0.0
@@ -456,7 +461,7 @@ class Mona:
         swing_x, swing_y, swing_z, flipped = self.read_motion(dt)
         energy = math.sqrt(swing_x * swing_x + swing_y * swing_y + swing_z * swing_z)
         self.energy = energy
-        self.step_flip(now, swing_x, swing_z, flipped)
+        self.step_flip(now, swing_x, swing_y, flipped)
         dizzy = self.update_dizzy(now, dt, 0.0 if self.flip_t is not None else energy, flipped)
         if not dizzy:
             self.pick_glance(now)
@@ -1462,8 +1467,9 @@ debug = DebugOverlay()
 
 def update():
     now = badge.ticks
+    was_locked = lock.locked  # the press that unlocks must not also act as a command
     lock.update(now)
-    if not lock.locked:
+    if not was_locked and not lock.locked:
         backgrounds.update(now)
 
     backgrounds.draw(now, mona)
@@ -1477,12 +1483,12 @@ def update():
         if mona.walk_x == 0 and not walkabout.peeking and mona.flip_t is None:
             tentacles.draw(now, mona)
 
-    party.update(now, mona, lock.locked)
+    party.update(now, mona, lock.locked or was_locked)
     if mona.dizzy_env > 0 and mona.walk_x == 0:
         draw_dizzy_stars(mona)
     sleepy.draw(now, mona)
     lock.draw(now)
-    debug.update(now, badge.ticks - now, lock.locked)
+    debug.update(now, badge.ticks - now, lock.locked or was_locked)
 
 
 def on_exit():

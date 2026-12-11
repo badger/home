@@ -29,8 +29,8 @@ layers that slide by different amounts, so she gains depth as you move.
 | **SELECT** (tap) | Change the look of the current background (see below). The sky has just one look. |
 | **UP** | Toggle a debug overlay: RAM used and free, lowest free RAM seen, frame rate and frame time. |
 | **DOWN** | Party mode: Mona dances to a beat with both tentacles raised, the screen flashes and the four case lights chase. Press again to stop. |
-| **SELECT** (hold 1.5 s) | Lock the buttons so the app can't be left by accident while you wear the badge. |
-| **HOME** | Return to the menu (only while unlocked, as HOME is handled by the launcher). |
+| **SELECT** (hold 1.5 s) | Lock Mona's buttons so nothing changes by accident while you wear the badge. |
+| **HOME** | Return to the menu. HOME is handled by the launcher, so it works even while locked. |
 
 ### Background looks
 
