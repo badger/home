@@ -364,7 +364,6 @@ class Game:
         self.dying = 1.7
         self.refuelling = None
         self.land.close_tunnels()
-        self.beam = None
         self.light = 1.0
         ship = self.ship
         for pen in (WHITE, YELLOW, RED, GREEN):
@@ -446,9 +445,6 @@ class Game:
                 ship.lift = lift
         self.heat = max(0.0, self.heat - HEAT_COOLING * dt)
         self.fire_wait -= dt
-        self.beam_time -= dt
-        if self.beam_time <= 0:
-            self.beam = None
         if self.refuelling:
             self.fill_tank(dt)
             return
@@ -557,6 +553,10 @@ class Game:
         if not self.paused:
             self.light = max(0.0, self.light - dt * 1.3)
             self.message_time -= dt
+            # The beam outlives a crash so a kill on the fatal frame is still visible.
+            self.beam_time -= dt
+            if self.beam_time <= 0:
+                self.beam = None
             if self.phase == PLAY:
                 self.play(dt)
             elif self.phase == DYING:
@@ -595,6 +595,8 @@ class Game:
                 screen.blit(foe.sprite, vec2(int(foe.x), int(foe.y)))
         self.draw_shots()
         heat_flash = self.phase == PLAY and self.heat >= HOT and int(self.clock * 6) % 2
+        if self.phase in (PLAY, DYING):
+            self.draw_beam()
         if self.phase == PLAY:
             self.draw_ship(heat_flash)
         for spark in self.sparks:
@@ -638,13 +640,19 @@ class Game:
                     screen.pen = STAR_PENS[(index * 3) % 8]
                     screen.rectangle(x + random.randint(-8, 6), y + random.randint(-8, 6), 3, 3)
 
+    def draw_beam(self):
+        if self.beam is None:
+            return
+        ship = self.ship
+        x = int(ship.x)
+        y = int(ship.y)
+        screen.pen = RED if self.heat >= HOT else (YELLOW if self.heat >= 35 else CYAN)
+        screen.rectangle(x + ship.w, y + 5, max(1, self.beam - x - ship.w), 2)
+
     def draw_ship(self, heat_flash):
         ship = self.ship
         x = int(ship.x)
         y = int(ship.y)
-        if self.beam is not None:
-            screen.pen = RED if self.heat >= HOT else (YELLOW if self.heat >= 35 else CYAN)
-            screen.rectangle(x + ship.w, y + 5, max(1, self.beam - x - ship.w), 2)
         if self.shield > 0 and int(self.shield * 12) % 2:
             return
         screen.blit(hot_ship_sprite if heat_flash else ship_sprite, vec2(x, y))

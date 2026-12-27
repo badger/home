@@ -119,6 +119,7 @@ class SixteenSunsTests(unittest.TestCase):
     def test_ram_costs_a_ship_without_destroying_the_enemy_for_points(self):
         game = self.game
         game.level = 2
+        game.wave = self.foes.SWOOPER
         game.tint = 0
         game.shield = 0
         game.spawn(self.foes.SWOOPER)
@@ -130,6 +131,39 @@ class SixteenSunsTests(unittest.TestCase):
         game.after_crash()
         self.assertEqual(game.to_spawn, 1)
         self.assertEqual(game.reserve(), 3)
+        game.direct(DT)
+        self.assertEqual(game.wave, self.foes.SWOOPER)
+
+    def test_shooting_last_enemy_on_fatal_frame_clears_wave_and_shows_beam(self):
+        game = self.game
+        game.wave = self.foes.DART
+        game.tint = 0
+        game.spawn(self.foes.DART)
+        dart = game.foes[0]
+        dart.x, dart.y = game.ship.x + 60, game.ship.y
+        game.land.beam_end = Mock(return_value=250)
+        game.land.hits = Mock(return_value=True)
+        badge = self.runtime["badge"]
+        badge.pad.held.side_effect = lambda button: button is self.app.FIRE
+        game.play(DT)
+        self.assertEqual((game.phase, game.score, game.foes), (self.app.DYING, 150, []))
+
+        screen = self.runtime["screen"]
+        screen.measure_text.return_value = (0, 0)
+        screen.rectangle.reset_mock()
+        game.draw()
+        x = int(game.ship.x) + game.ship.w
+        self.assertIn((x, int(game.ship.y) + 5, game.beam - x, 2),
+                      [call.args for call in screen.rectangle.call_args_list])
+
+        badge.pad.held.side_effect = None
+        badge.ticks_delta = 50
+        while game.phase == self.app.DYING:
+            game.update()
+        self.assertIsNone(game.beam)
+        game.spawn_wait = 0
+        game.direct(DT)
+        self.assertEqual((game.wave, game.to_spawn), (self.foes.STRIKER, 4))
 
     def test_laser_hits_nearest_target_before_wall_or_other_objects(self):
         game = self.game
