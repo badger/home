@@ -79,6 +79,7 @@ ROCK_POINTS = 25
 MAX_ROCKS = 26
 
 ship_sprite = sprites.bitmap(sprites.SHIP, GREEN, WHITE)
+hot_ship_sprite = sprites.bitmap(sprites.SHIP, GREEN, WHITE, outline=RED)
 ship_icon = sprites.bitmap(sprites.SHIP_SMALL, CYAN)
 rock_sprites = [sprites.bitmap(rows, ROCK_EDGE, GREY, ROCK_FILL) for rows in sprites.ROCKS]
 swoopers, cruisers, darts, saucers, satellites = (
@@ -593,8 +594,9 @@ class Game:
             if foe.visible:
                 screen.blit(foe.sprite, vec2(int(foe.x), int(foe.y)))
         self.draw_shots()
+        heat_flash = self.phase == PLAY and self.heat >= HOT and int(self.clock * 6) % 2
         if self.phase == PLAY:
-            self.draw_ship()
+            self.draw_ship(heat_flash)
         for spark in self.sparks:
             screen.pen = spark[5]
             screen.rectangle(int(spark[0]), int(spark[1]), 2, 2)
@@ -612,7 +614,7 @@ class Game:
             centred("REFUELING...", 22, GREEN)
         elif self.message_time > 0:
             centred(self.message, 22, self.message_pen)
-        elif self.phase == PLAY and self.heat >= HOT and int(self.clock * 6) % 2:
+        elif heat_flash:
             centred("LASER HOT", 22, ORANGE)
 
     def draw_sign(self):
@@ -636,7 +638,7 @@ class Game:
                     screen.pen = STAR_PENS[(index * 3) % 8]
                     screen.rectangle(x + random.randint(-8, 6), y + random.randint(-8, 6), 3, 3)
 
-    def draw_ship(self):
+    def draw_ship(self, heat_flash):
         ship = self.ship
         x = int(ship.x)
         y = int(ship.y)
@@ -645,7 +647,7 @@ class Game:
             screen.rectangle(x + ship.w, y + 5, max(1, self.beam - x - ship.w), 2)
         if self.shield > 0 and int(self.shield * 12) % 2:
             return
-        screen.blit(ship_sprite, vec2(x, y))
+        screen.blit(hot_ship_sprite if heat_flash else ship_sprite, vec2(x, y))
         screen.pen = ORANGE
         for index in range(3):
             screen.rectangle(x - 4 - index * 4, y + 5 + random.randint(-1, 1), 2, 2)

@@ -152,13 +152,22 @@ def erase(target):
     pixels[:] = bytes(len(pixels))
 
 
-def bitmap(rows, main, accent=None, fill=None):
+def bitmap(rows, main, accent=None, fill=None, outline=None):
     inks = {"#": main, "o": accent or main, "x": fill or main}
-    sprite = image(len(rows[0]), len(rows))
+    width, height = len(rows[0]), len(rows)
+    sprite = image(width, height)
     erase(sprite)
     for y, row in enumerate(rows):
         for x, ink in enumerate(row):
-            if ink != ".":
+            if ink == ".":
+                continue
+            if outline is not None and ink == "#" and (
+                x == 0 or x == width - 1 or y == 0 or y == height - 1
+                or row[x - 1] == "." or row[x + 1] == "."
+                or rows[y - 1][x] == "." or rows[y + 1][x] == "."
+            ):
+                sprite.pen = outline
+            else:
                 sprite.pen = inks[ink]
-                sprite.put(x, y)
+            sprite.put(x, y)
     return sprite

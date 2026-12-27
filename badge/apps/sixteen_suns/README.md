@@ -55,8 +55,9 @@ colors repeat and the game continues.
 - Refuel in the first tunnel and gameplay resumes when you exit it. The second
   tunnel remains as terrain, with no fuel stop or points. Miss both and you
   won't get another chance on that ship.
-- Every shot heats the laser, more so on later levels. At full heat your ship
-  explodes.
+- Every shot heats the laser, more so on later levels. When the heat gauge
+  turns red, the ship's outline flashes red until the laser cools. At full
+  heat your ship explodes.
 - Ramming an enemy costs you a ship without destroying the enemy or earning
   points.
 - You start with five ships and earn another at 5,000 points, at 15,000, and

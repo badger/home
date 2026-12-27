@@ -15,7 +15,9 @@ DT = 0.05
 class SixteenSunsTests(unittest.TestCase):
     def setUp(self):
         def surface(width, height):
-            return Mock(width=width, height=height, raw=bytearray(width * height))
+            target = Mock(width=width, height=height, raw=bytearray(width * height), pixels={})
+            target.put.side_effect = lambda x, y: target.pixels.__setitem__((x, y), target.pen)
+            return target
 
         modules = {
             "badgeware": SimpleNamespace(State=Mock()),
@@ -33,7 +35,7 @@ class SixteenSunsTests(unittest.TestCase):
             "__builtins__": dict(vars(builtins), __import__=app_import),
             "badge": Mock(pad=Mock(held=Mock(return_value=False), pressed=Mock(return_value=False))),
             "screen": surface(320, 240), "image": Mock(side_effect=surface),
-            "color": Mock(), "font": Mock(), "vec2": lambda *coords: coords,
+            "color": Mock(rgb=lambda *rgb: rgb), "font": Mock(), "vec2": lambda *coords: coords,
             "HIRES": 1, "VSYNC": 2, "run": Mock(),
         }
         self.runtime.update({"BUTTON_" + key: Mock(value=Mock(return_value=1))
@@ -145,6 +147,34 @@ class SixteenSunsTests(unittest.TestCase):
         self.assertEqual((front.hits, rear.hits), (1, 2))
         self.assertIn(rock, game.rocks)
         self.assertEqual(game.beam, 101)
+
+    def test_ship_outline_flashes_red_until_laser_cools(self):
+        game = self.game
+        game.shield = 0
+        screen = self.runtime["screen"]
+        screen.measure_text.return_value = (0, 0)
+
+        def draw_at(clock):
+            game.clock = clock
+            screen.blit.reset_mock()
+            game.draw()
+            pos = (int(game.ship.x), int(game.ship.y))
+            return next(sprite.pixels for sprite, xy in (call.args for call in screen.blit.call_args_list)
+                        if xy == pos)
+
+        game.heat = self.app.HOT - 1
+        normal = draw_at(0.25)
+        game.heat = self.app.HOT
+        warning = draw_at(0.25)
+        self.assertEqual(normal[(2, 0)], self.app.GREEN)
+        self.assertEqual(warning[(2, 0)], self.app.RED)
+        self.assertEqual(warning[(4, 6)], self.app.GREEN)
+        self.assertEqual(warning[(20, 6)], self.app.WHITE)
+        self.assertEqual(warning.keys(), normal.keys())
+        self.assertEqual(draw_at(0.4), normal)
+
+        game.play(DT)
+        self.assertEqual(draw_at(0.58), normal)
 
     def test_hud_shows_actual_reserves_when_icons_would_overflow(self):
         self.game.add_score(5000)
