@@ -53,7 +53,7 @@ class SixteenSunsTests(unittest.TestCase):
         self.game.spawn_wait = 100
 
     def offer_tunnels(self):
-        self.game.fuel = 0.49
+        self.game.fuel = 0.29
         self.game.play(DT)
         return self.game.land.tunnels
 
@@ -101,7 +101,7 @@ class SixteenSunsTests(unittest.TestCase):
         self.fly_to(first.end + 16)
         self.assertFalse(first.fuelled)
         self.assertEqual(self.game.score, 0)
-        self.assertLess(self.game.fuel, 0.49)
+        self.assertLess(self.game.fuel, 0.29)
         self.fly_to(backup.end + 16, through=backup)
         self.assertTrue(backup.fuelled)
         self.assertEqual(self.game.score, 1000)
@@ -110,11 +110,17 @@ class SixteenSunsTests(unittest.TestCase):
         _, backup = self.offer_tunnels()
         self.fly_to(backup.end + 300)
         self.assertFalse(self.game.land.tunnels)
-        self.assertLess(self.game.fuel, 0.49)
+        self.assertLess(self.game.fuel, 0.29)
         self.assertEqual(self.game.score, 0)
         self.game.fuel = DT / 270
         self.game.play(DT)
         self.assertEqual(self.game.message, "OUT OF FUEL")
+
+    def test_tunnels_are_only_offered_below_thirty_percent(self):
+        self.game.fuel = 0.31
+        self.game.play(DT)
+        self.assertFalse(self.game.land.tunnels)
+        self.assertEqual(len(self.offer_tunnels()), 2)
 
     def test_ram_costs_a_ship_without_destroying_the_enemy_for_points(self):
         game = self.game

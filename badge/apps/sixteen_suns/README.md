@@ -47,11 +47,11 @@ colors repeat and the game continues.
 
 ## Fuel, heat and ships
 
-- Below half a tank, two refueling tunnels appear. Fly into either one and
-  your ship stops at the FUEL sign until the tank is full. Enemies hold still
-  and your flight controls are locked meanwhile. Fly out the other end to
-  score 1000, 2000, then 3000 points. Each successful refuel makes the next
-  pair longer and tighter, until the third kind repeats.
+- Below 30% fuel, two refueling tunnels appear. Fly into either one and your
+  ship stops at the FUEL sign until the tank is full. Enemies hold still and
+  your flight controls are locked meanwhile. Fly out the other end to score
+  1000, 2000, then 3000 points. Each successful refuel makes the next pair
+  longer and tighter, until the third kind repeats.
 - Refuel in the first tunnel and gameplay resumes when you exit it. The second
   tunnel remains as terrain, with no fuel stop or points. Miss both and you
   won't get another chance on that ship.
