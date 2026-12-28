@@ -5,7 +5,10 @@
 1. **The user's badge.** Its installed firmware and `/system` tree decide what
    actually runs. Read files over USB serial (`mpremote connect PORT fs cat
    :/system/apps/menu/app.py`) or from the mounted BADGER volume. Do not read,
-   copy, or print `secrets.py` or personal saved data.
+   copy, or print `secrets.py`. Access personal saved data only with explicit
+   approval, such as the limited state backup in
+   [menu-icons.md](menu-icons.md#upgrade-the-badge-menu-to-include-achievements);
+   never print its contents.
 2. **`badger/home`** (https://github.com/badger/home), the source for the
    2026 badge firmware apps:
    - `badge/AGENTS.md`: app structure, runtime globals, lifecycle, input,

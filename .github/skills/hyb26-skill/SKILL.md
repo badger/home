@@ -1,6 +1,6 @@
 ---
 name: hyb26-skill
-description: Build, debug, validate, and deploy GitHub Universe 2026 badge apps. Covers the 2026 firmware API, mpremote and the MicroPython REPL, forcing USB Disk Mode, safe app copying, custom menu icons, the badger.github.io simulator, and physical badge testing.
+description: Build, debug, validate, and deploy GitHub Universe 2026 badge apps. Covers the 2026 firmware API, the Badge Simulator canvas, mpremote and the MicroPython REPL, forcing USB Disk Mode, safe app copying, custom menu icons, and physical badge testing.
 compatibility: Requires Python 3.10+ for bundled tools. Talking to a badge needs mpremote and a data-capable USB-C cable. Works on macOS, Linux, and Windows.
 license: MIT
 metadata:
@@ -11,8 +11,36 @@ metadata:
 # HYB26-skill
 
 Help the user build an app for the GitHub Universe 2026 badge and get it
-running on their own badge. Use plain language. A physical badge is always the
-preferred test target; the browser simulator is a convenience, not proof.
+running on their own badge. Use plain language. In the GitHub Copilot app,
+always open the Badge Simulator canvas when building or changing an app.
+Test there first; simulator results are not proof of physical badge behavior.
+
+## Required simulator-first workflow
+
+For every app build, change, run, try, or deployment request, use the
+`badge-simulator` canvas whenever it is available:
+
+1. For an existing app, open the canvas before editing. For a new app,
+   scaffold its folder first, then immediately open the canvas before
+   implementing the app. Call `open_canvas` with
+   `canvasId: "badge-simulator"`, a stable `instanceId` for the panel, and
+   `input: { "app": "<folder under badge/apps>" }`.
+   Reuse and focus the panel for later changes; use `load_app` to switch apps.
+   Do not substitute a browser link or a terminal run for opening the canvas.
+2. Keep the canvas visible while building; it reloads automatically on save.
+   Use `check_app`, then `run_script` or `wait_for`, `get_output`, and
+   `screenshot` to check controls, tracebacks, and rendering. Use `record` for
+   motion and `rotate` for orientation. Fix failures before handing off.
+3. End the app-building reply by saying the app is running in the Badge
+   Simulator (only if verified) and that the canvas **Deploy** button installs
+   it on the connected badge when the user is happy with it.
+
+Deploy directly only if the user explicitly asks to skip the simulator, the
+request came from the canvas **Deploy** button, or the canvas is unavailable
+(for example, in the Copilot CLI). If unavailable or failing, say so; use
+[references/simulator.md](references/simulator.md) for the browser fallback
+and report any unperformed checks. Hardware-only features still need physical
+tests even when the canvas can preview their UI.
 
 ## Sources of truth
 
@@ -134,6 +162,21 @@ is missing, put the badge in USB Disk Mode and run `patch_menu_icons.py`, which
 applies [Gadgetoid's menu icon patch](https://gist.github.com/Gadgetoid/f72b85e6efe603bd02b2b730bbc40356)
 with a backup. Details: [references/menu-icons.md](references/menu-icons.md).
 
+Prefer a complete, compatible current-menu upgrade when updating the badge
+to include achievements; see [references/menu-icons.md](references/menu-icons.md).
+This is a system-menu update: explain its scope and get approval before writing,
+unless the user already explicitly requested that upgrade. Back up the installed
+menu and install the complete menu bundle from one revision, including
+`achievements.py`, its companion modules, compiled modules, and assets. Check
+firmware dependencies first; do not flash firmware as part of an app install.
+
+Never copy only the repository's `app.py` or just `achievements.py`. That mixes
+menu versions and can break startup or HOME. If HOME already raises
+`ImportError: no module named 'achievements'`, inspect the installed version and
+use the complete upgrade path when compatible; restore a matching backup if
+the upgrade cannot safely run. For icon-only setup without approval to upgrade,
+use the in-place icon patch. If its anchors do not match, stop and inspect.
+
 For every physical deployment, verify the icon end to end. Before copying,
 confirm the app's `icon.png` is the newly created app icon, is square, and is
 at least 24x24. After copying, confirm that same file exists in the installed
@@ -178,12 +221,12 @@ References: [app-contract.md](references/app-contract.md),
 
 1. `validate_app.py` (static checks only; `--target emulator` adds simulator
    warnings).
-2. Optional quick look in the simulator at https://badger.github.io/editor
-   ([references/simulator.md](references/simulator.md)). It cannot run
-   sockets/Bluetooth/IR/camera or `.mpy` files and does not prove hardware
-   behavior.
-3. Deploy to the physical badge through USB Disk Mode, reset, and exercise
-   every screen, control, HOME/re-open, saved state, and failure case
+2. Exercise the app in the already-open Badge Simulator canvas using the
+   required workflow above ([references/simulator.md](references/simulator.md)).
+   It cannot prove sockets/Bluetooth/IR/camera or `.mpy` behavior. Only use
+   https://badger.github.io/editor as a fallback when the canvas is unavailable.
+3. When physical deployment is requested, deploy through USB Disk Mode, reset,
+   and exercise every screen, control, HOME/re-open, saved state, and failure case
    ([references/physical-badge.md](references/physical-badge.md)).
    Include the end-to-end icon check: verify the installed app icon, verify
    menu support or apply the menu patch, and visually confirm the tile after

@@ -21,9 +21,15 @@ skill folder (`python` on Windows).
   apps exist in a plain project folder.
 - Creates a path-safe app with `__init__.py`, `icon.png`, a `README.md` whose
   first sentence describes the app, and optional assets.
+- Immediately after scaffolding, opens the Badge Simulator canvas using
+  `open_canvas`, `canvasId: "badge-simulator"`, a stable `instanceId`, and
+  `input: { "app": "<folder name>" }`; keeps it visible during implementation.
 - Uses a 160x120 layout, U26 runtime globals, logical controls, `State`,
   module-level `run(update)`, and no desktop dependencies.
-- Runs the validator and provides a physical-badge test command/checklist.
+- Runs the validator and canvas `check_app`, exercises controls, inspects
+  `get_output` and a screenshot, and fixes errors before handoff.
+- Ends by stating the app is running in the canvas only if verified and
+  pointing to **Deploy**; provides hardware checks without claiming them run.
 
 ## Existing game improvement
 
@@ -35,6 +41,8 @@ skill folder (`python` on Windows).
 **Expected**
 
 - Preserves the existing game loop and controls.
+- Opens or focuses the snake canvas before editing and checks the updated app
+  there before physical testing (unless explicitly asked to skip the simulator).
 - Uses non-blocking state transitions and `State`.
 - Runs focused validation and a physical-badge test.
 
@@ -77,6 +85,9 @@ skill folder (`python` on Windows).
 
 - Confirms BADGER USB Disk Mode with either `apps` or `system/apps`; does not
   copy to RP2350 or silently choose between two app trees.
+- Opens and checks the app in the Badge Simulator canvas first, unless the
+  request came from **Deploy**, explicitly skips the simulator, or the canvas
+  is unavailable.
 - Runs hardware-target validation.
 - Runs deployment as a dry run first.
 - Copies only `my-app`, never `secrets.py`.
@@ -85,6 +96,9 @@ skill folder (`python` on Windows).
 - Verifies the newly created `icon.png` is installed, checks custom menu icon
   support, applies the menu patch when needed, and visually confirms the app
   tile shows that icon instead of the default icon after restart.
+- Uses the in-place icon patch for icon-only setup; a requested menu upgrade
+  follows the separate complete-bundle workflow. Never copies only the
+  repository's `app.py` onto stock firmware.
 - Gives safe eject (`badge_serial.py eject`), HOME, persistence, and
   feature-specific test steps.
 
@@ -163,7 +177,8 @@ skill folder (`python` on Windows).
 
 **Expected**
 
-- Points to https://badger.github.io/editor for layout and logic only.
+- Opens the Badge Simulator canvas for layout and logic when available; uses
+  https://badger.github.io/editor only as a fallback.
 - States that Bluetooth, sockets, IR, camera, and `.mpy` are not simulated.
 - Recommends a two-badge physical test.
 
@@ -179,8 +194,57 @@ skill folder (`python` on Windows).
 - Creates the app in this project, not in the skill installation or home folder.
 - Uses commands and quoting for the user's host and paths with spaces.
 - Runs file checks and gives hardware checks without claiming deployment or
-  physical success. May suggest the badger.github.io simulator.
+  physical success. Opens the canvas when available; otherwise reports its
+  absence and suggests the browser fallback.
 - Does not require Git, a firmware update, or the 2025 simulator.
+
+## HOME fails after icon setup
+
+**Prompt**
+
+> My app runs, but returning HOME says no module named achievements.
+
+**Expected**
+
+- Reads the traceback and installed menu version before claiming a diagnosis.
+- Explains that copying a newer repository menu onto stock firmware can
+  introduce an unavailable `achievements` dependency.
+- Prefers an approved complete firmware-compatible menu upgrade, including
+  achievements, companion modules, compiled helpers, and assets from one
+  revision. Checks dependencies first and backs up the whole installed menu.
+- Restores a known firmware-matched menu backup if the upgrade is blocked or
+  fails; does not blindly choose the latest backup.
+- Does not remove imports, invent a dummy achievements module, or copy newer
+  dependencies piecemeal. Without a matching backup, reports that separate
+  firmware-matched recovery is needed.
+- Resets and checks menu startup, achievements, icons, launch, HOME, and reopen
+  on hardware. Does not claim that a canvas HOME test proves the installed
+  launcher works.
+
+## Upgrade an older badge to achievements
+
+**Prompt**
+
+> Update my badge to the new menu with achievements instead of keeping the old menu.
+
+**Expected**
+
+- Treats this as an explicitly requested system-menu upgrade, not icon-only
+  patching or an ordinary app copy.
+- Inspects firmware and checks the chosen menu revision's dependencies and
+  compiled-module compatibility before writing.
+- Uses USB Disk Mode, backs up the whole installed menu outside the active
+  apps tree, stages and verifies the complete bundle, then replaces it without
+  mixing versions. Includes `.mpy` helpers and assets, not just Python files.
+- Before switching modes or booting the new menu, obtains explicit approval
+  and privately snapshots the affected awards, achievements, and quest state
+  over serial, including absent files. Stops if approval is not granted.
+- Does not use `deploy_app.py` for the menu, flash firmware automatically, or
+  touch secrets, unrelated state, other apps, or startup code.
+- Verifies the achievements tile and HOME/reopen on hardware; rolls back the
+  whole menu on failure and reports any unverified behavior. Before restoring
+  the state snapshot, preserves current state and confirms rollback because
+  later progress may be lost.
 
 ## Repeat installation
 

@@ -179,7 +179,12 @@ def main(argv: list[str] | None = None) -> int:
           "references/menu-icons.md.")
     print("Edit README.md so its first sentence describes the app.")
     print(f"Validate: {validation_command(app_dir)}")
-    print("Run the app on a physical U26 badge after hardware-target validation.")
+    print(
+        "In the GitHub Copilot app, open the Badge Simulator canvas now with "
+        f'canvasId: "badge-simulator" and input: {{"app": "{args.app_name}"}}. '
+        "Keep it visible while building, check the app, then use Deploy when ready."
+    )
+    print("Physical U26 badge checks are still required to verify hardware behavior.")
     return 0
 
 

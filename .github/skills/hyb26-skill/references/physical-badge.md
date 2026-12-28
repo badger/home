@@ -1,7 +1,9 @@
 # Physical badge workflow
 
-A real badge is always the preferred test. Commands and serial details are in
-[usb-serial.md](usb-serial.md).
+In the GitHub Copilot app, open and check the Badge Simulator canvas first
+unless the user explicitly skips it, the request came from **Deploy**, or the
+canvas is unavailable. A real badge is still required to verify hardware
+behavior. Commands and serial details are in [usb-serial.md](usb-serial.md).
 
 ## Deploy
 
@@ -20,6 +22,9 @@ A real badge is always the preferred test. Commands and serial details are in
    - Run `badge_serial.py info` or check for `ICON_FILE` in the installed
      menu. If custom icons are unsupported, preview and then apply
      `patch_menu_icons.py` once per badge ([menu-icons.md](menu-icons.md)).
+     For a requested achievements/menu upgrade, use the approved complete
+     firmware-compatible menu bundle with a full backup instead; see the same
+     guide. Never copy isolated newer menu files.
 7. Eject: `badge_serial.py eject` (flushes, ejects, and waits for the badge
    to restart). The badge restarts into the menu; press RESET if it does not.
 8. Open the app tile and visually confirm that the newly created icon is
@@ -65,6 +70,11 @@ and `secrets.py`, and refuses `menu` and `startup`.
   use USB Disk Mode.
 - Port busy: close Thonny, Web Serial tabs, `screen`, and other `mpremote`s.
 - HOME unresponsive: remove blocking work from `update()` and `on_exit()`.
+- HOME/menu raises missing `achievements`: inspect the traceback and use the
+  complete firmware-compatible menu upgrade in [menu-icons.md](menu-icons.md).
+  Restore a matching menu backup if the upgrade is blocked or fails. Do not add
+  dummy modules or copy newer menu files piecemeal. The canvas has no launcher
+  and cannot verify this physical return path.
 
 Never print, commit, or deploy `secrets.py`. Do not flash firmware as part of
 an app task; firmware recovery is a separate, deliberate step.
