@@ -38,8 +38,6 @@ YELLOW = color.rgb(245, 220, 90)
 ORANGE = color.rgb(250, 150, 50)
 MAGENTA = color.rgb(225, 100, 225)
 BLUE = color.rgb(110, 140, 255)
-ROCK_EDGE = color.rgb(205, 190, 170)
-ROCK_FILL = color.rgb(72, 62, 56)
 
 GROUNDS = (
     (212, 194, 78), (64, 170, 84), (196, 84, 66), (72, 128, 216),
@@ -49,8 +47,9 @@ GROUNDS = (
 )
 # At least as many colors as the largest wave, so no two enemies in it match.
 FOE_PENS = (GREEN, CYAN, YELLOW, RED, BLUE, ORANGE, WHITE)
-# Reserved for enemies that have taken a hit, so keep it out of FOE_PENS.
+# Marks enemies that have taken a hit, so keep it out of FOE_PENS.
 DAMAGED = MAGENTA
+ROCK_PENS = FOE_PENS + (DAMAGED,)
 
 HUD_Y = terrain.GROUND_Y
 HUD_H = 240 - HUD_Y
@@ -76,12 +75,12 @@ HOT = 70
 ASTEROIDS = 6
 TUNNEL_POINTS = (1000, 2000, 3000)
 ROCK_POINTS = 25
-MAX_ROCKS = 26
+MAX_ROCKS = 12
 
 ship_sprite = sprites.bitmap(sprites.SHIP, GREEN, WHITE)
 hot_ship_sprite = sprites.bitmap(sprites.SHIP, GREEN, WHITE, outline=RED)
 ship_icon = sprites.bitmap(sprites.SHIP_SMALL, CYAN)
-rock_sprites = [sprites.bitmap(rows, ROCK_EDGE, GREY, ROCK_FILL) for rows in sprites.ROCKS]
+rock_sprites = [[sprites.bitmap(rows, pen, fill=BLACK) for rows in sprites.ROCKS] for pen in ROCK_PENS]
 swoopers, cruisers, darts, saucers, satellites = (
     [sprites.bitmap(rows, pen, BLACK) for pen in FOE_PENS]
     for rows in (sprites.SWOOPER, sprites.CRUISER, sprites.DART, sprites.SAUCER, sprites.SATELLITE)
@@ -253,13 +252,13 @@ class Game:
     def next_wave(self):
         self.wave += 1
         self.spawn_wait = 1.6
+        self.tint = self.level + self.wave
         if self.wave == ASTEROIDS:
             self.belt_time = 18 + min(self.level, 16) * 2
             self.rock_wait = 1.6
             self.alert("ALERT: ASTEROID BELT")
         else:
             self.to_spawn = foes.COUNTS[self.wave]
-            self.tint = self.level + self.wave
             self.alert("ALERT: " + foes.NAMES[self.wave])
 
     def say(self, text, pen, seconds):
@@ -323,7 +322,7 @@ class Game:
         self.belt_time -= dt
         if self.belt_time <= 0:
             for rock in self.rocks:
-                self.burst(rock[0] + 6, rock[1] + 6, ROCK_EDGE, 3)
+                self.burst(rock[0] + 6, rock[1] + 6, rock[5], 3)
             self.rocks.clear()
             self.level += 1
             self.land.recolour(ground_pens(self.level))
@@ -333,9 +332,12 @@ class Game:
         self.rock_wait -= dt
         if self.rock_wait <= 0 and len(self.rocks) < MAX_ROCKS:
             level = min(self.level, 16)
-            self.rock_wait = 1 / (4.0 + level * 0.43)
+            # Rocks speed up with the level, so this keeps about 7 to 9 on screen.
+            self.rock_wait = 1 / (1.85 + level * 0.2)
+            tint = self.tint % len(ROCK_PENS)
+            self.tint += 1
             self.rocks.append([326.0, float(random.randint(4, 158)), -random.randint(70, 120) - level * 6,
-                               random.randint(-12, 12), random.choice(rock_sprites)])
+                               random.randint(-12, 12), random.choice(rock_sprites[tint]), ROCK_PENS[tint]])
 
     # Scoring and damage
 
@@ -431,7 +433,7 @@ class Game:
         else:
             end = min(end, max(x, int(target[0]) + 3))
             self.rocks.remove(target)
-            self.burst(end + 4, y, ROCK_EDGE, 6)
+            self.burst(end + 4, y, target[5], 6)
             self.add_score(ROCK_POINTS)
         self.beam = end
 

@@ -40,7 +40,8 @@ Satellites always take one.
 5. Saucers (6): arrive from behind, then swing back.
 6. Stalkers (4): fire photon clusters. From level 2 the first hit makes them
    invisible instead of magenta.
-7. Asteroid belt: lasts longer on each level.
+7. Asteroid belt: rocks in every enemy color plus magenta. Lasts longer on each
+   level.
 
 From level 4, Killer Satellites arrive without warning. After level 16 the
 colors repeat and the game continues.
