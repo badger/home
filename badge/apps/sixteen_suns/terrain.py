@@ -105,7 +105,10 @@ class Terrain:
 
     def add_tunnels(self, kind):
         first = Tunnel(self.next_tile * TILE_W + 128, kind)
-        self.tunnels = (first, Tunnel(first.end + TUNNEL_SPACING, kind))
+        if kind == len(TUNNELS) - 1:
+            self.tunnels = (first,)
+        else:
+            self.tunnels = (first, Tunnel(first.end + TUNNEL_SPACING, kind))
 
     def close_tunnels(self, keep=None):
         for tunnel in self.tunnels:

@@ -137,6 +137,33 @@ class SixteenSunsTests(unittest.TestCase):
         self.game.play(DT)
         self.assertEqual(self.game.message, "OUT OF FUEL")
 
+    def test_missing_the_third_tier_tunnel_runs_out_of_fuel(self):
+        game = self.game
+        game.tunnels_done = 2
+        (tunnel,) = self.offer_tunnels()
+        self.assertEqual(game.message, "LOW FUEL: TUNNEL AHEAD")
+        self.fly_to(tunnel.end + 300)
+        for _ in range(int(game.fuel * self.app.FUEL_SECONDS / DT) + 2):
+            game.play(DT)
+            self.assertFalse(game.land.tunnels)
+            if game.phase != self.app.PLAY:
+                break
+            game.drift(DT)
+        self.assertEqual(game.phase, self.app.DYING)
+        self.assertEqual(game.message, "OUT OF FUEL")
+        self.assertEqual(game.score, 0)
+
+    def test_refuelling_at_the_third_tier_offers_one_tunnel_again(self):
+        game = self.game
+        game.tunnels_done = 2
+        (tunnel,) = self.offer_tunnels()
+        self.fly_to(tunnel.end + 16, through=tunnel)
+        self.assertTrue(tunnel.fuelled)
+        self.assertEqual(game.score, 3000)
+        self.fly_to(tunnel.end + 300)
+        (next_tunnel,) = self.offer_tunnels()
+        self.assertEqual(next_tunnel.kind, tunnel.kind)
+
     def test_tunnels_are_only_offered_below_thirty_percent(self):
         self.game.fuel = 0.31
         self.game.play(DT)

@@ -494,7 +494,8 @@ class Game:
         if self.fuel < LOW_FUEL and not self.fuel_tunnels_offered and not land.tunnels:
             self.fuel_tunnels_offered = True
             land.add_tunnels(min(self.tunnels_done, 2))
-            self.alert("LOW FUEL: TUNNELS AHEAD")
+            label = "TUNNEL" if len(land.tunnels) == 1 else "TUNNELS"
+            self.alert("LOW FUEL: %s AHEAD" % label)
 
     def collide(self, bounds):
         ship = self.ship

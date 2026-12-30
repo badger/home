@@ -55,14 +55,15 @@ destroyed, and will wreck your ship on contact.
 
 ## Fuel, heat and ships
 
-- Below 30% fuel, two refueling tunnels appear. Fly into either one and your
-  ship stops at the FUEL sign until the tank is full. Enemies hold still and
-  your flight controls are locked meanwhile. Fly out the other end to score
-  1000, 2000, then 3000 points. Each successful refuel makes the next pair
-  longer and tighter, until the third kind repeats.
-- Refuel in the first tunnel and gameplay resumes when you exit it. The second
-  tunnel remains as terrain, with no fuel stop or points. Miss both and you
-  won't get another chance on that ship.
+- Below 30% fuel, two refueling tunnels appear until you've refueled twice.
+  From then on, only one appears. Fly into a tunnel and your ship stops at
+  the FUEL sign until the tank is full. Enemies hold still and your flight
+  controls are locked meanwhile. Fly out the other end to score 1000, 2000,
+  then 3000 points. Tunnels get longer and tighter until the third kind
+  repeats.
+- When two tunnels appear, refueling in the first leaves the second as
+  terrain, with no fuel stop or points. Miss all available tunnels and
+  you'll run out of fuel.
 - Every shot heats the laser, more so on later levels. When the heat gauge
   turns red, the ship's outline flashes red until the laser cools. At full
   heat your ship explodes.
