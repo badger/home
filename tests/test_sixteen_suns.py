@@ -122,6 +122,56 @@ class SixteenSunsTests(unittest.TestCase):
         self.assertFalse(self.game.land.tunnels)
         self.assertEqual(len(self.offer_tunnels()), 2)
 
+    def test_structure_blocks_laser_without_damage_and_recolours_with_ground(self):
+        game, terrain = self.game, self.terrain
+        land, ship = game.land, game.ship
+        number = next(i for i, parts in enumerate(land.structures) if parts)
+        parts = land.structures[number]
+        x, y, width, height = min(parts, key=lambda part: part[1])
+        left = number * terrain.TILE_W + x
+        ship.y = terrain.TOP + y + height // 2 - 6
+        game.level = 2
+        game.tint = 0
+        game.spawn(self.foes.SWOOPER)
+        foe = game.foes[0]
+        foe.x, foe.y = left + width + 4, ship.y
+
+        for _ in range(2):
+            game.shoot()
+            self.assertLessEqual(left, game.beam)
+            self.assertLess(game.beam, left + width)
+            self.assertEqual((foe.hits, game.score, game.sparks), (2, 0, []))
+            self.assertEqual(land.structures[number], parts)
+
+        self.assertTrue(land.hits(left, ship.y + 6, left + 1, ship.y + 7))
+        self.assertFalse(land.hits(left, terrain.TOP + y - 2, left + 1, terrain.TOP + y - 1))
+
+        tile = land.tiles[number]
+        painted = {}
+        tile.rectangle.side_effect = lambda *part: painted.__setitem__(part, tile.pen)
+        pens = self.app.ground_pens(2)
+        land.recolour(pens)
+        self.assertTrue(all(painted[part] == pens[0] for part in parts))
+        self.assertEqual(land.structures[number], parts)
+
+    def test_scrolling_recycles_structures_and_keeps_tunnel_approaches_clear(self):
+        terrain, land = self.terrain, self.game.land
+        land.add_tunnels(0)
+        tunnels = land.tunnels
+        width = terrain.TILE_W
+        seen = set()
+        while land.camera < tunnels[-1].end + 32 * width:
+            number = land.next_tile
+            land.scroll(width)
+            parts = land.structures[number % terrain.TILES]
+            tile_x = number * width
+            if any(tile_x + width > tunnel.start - 100 and tile_x < tunnel.end + 40
+                   for tunnel in tunnels):
+                self.assertFalse(parts)
+            if parts:
+                seen.add(tuple((x, w, h) for x, _, w, h in parts[1:]))
+        self.assertEqual(len(seen), 4)
+
     def test_ram_costs_a_ship_without_destroying_the_enemy_for_points(self):
         game = self.game
         game.level = 2
@@ -180,7 +230,7 @@ class SixteenSunsTests(unittest.TestCase):
         front, rear = game.foes
         front.x, rear.x = 100, 102
         front.y = rear.y = game.ship.y
-        rock = [101, game.ship.y, 0, 0, self.app.rock_sprites[0]]
+        rock = [101, game.ship.y, 0, 0, self.app.rock_sprites[0][0], self.app.ROCK_PENS[0]]
         game.rocks.append(rock)
         game.land.beam_end = Mock(return_value=101)
         game.shoot()

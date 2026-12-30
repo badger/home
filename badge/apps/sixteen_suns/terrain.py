@@ -26,6 +26,24 @@ TUNNELS = (
     (1500, 31, 17, 290),
 )
 
+STRUCTURE_INTERVAL = 7
+# Solid rectangles: x within the tile, y above the foundation, width, height.
+STRUCTURES = (
+    # Water tower
+    ((8, -32, 16, 3), (4, -29, 24, 6), (8, -23, 16, 3),
+     (8, -20, 2, 20), (22, -20, 2, 20), (10, -9, 12, 2)),
+    # Observatory
+    ((12, -21, 8, 3), (8, -18, 16, 3), (4, -15, 24, 8),
+     (4, -7, 8, 7), (20, -7, 8, 7), (20, -25, 2, 7), (22, -25, 4, 2)),
+    # Relay mast
+    ((14, -33, 4, 33), (6, -28, 20, 2), (8, -26, 16, 3),
+     (10, -18, 12, 2), (10, -7, 12, 7)),
+    # Panel array
+    ((6, -24, 20, 2), (4, -22, 2, 12), (26, -22, 2, 12),
+     (14, -22, 4, 12), (6, -17, 8, 2), (18, -17, 8, 2),
+     (6, -10, 20, 2), (10, -8, 2, 8), (20, -8, 2, 8)),
+)
+
 
 class Tunnel:
     def __init__(self, start, kind):
@@ -60,6 +78,7 @@ class Terrain:
         self.pens = pens
         self.camera = 0.0
         self.tunnels = ()
+        self.structures = [()] * TILES
         self.level = 12
         self.goal = 20
         self.slope = 1
@@ -139,6 +158,17 @@ class Terrain:
                     floor = int(floor + (bed - floor) * blend)
             self.floor[slot] = floor
             self.ceiling[slot] = ceiling
+        parts = ()
+        if tunnel is None and number % STRUCTURE_INTERVAL == 4:
+            base = (number % TILES) * PER_TILE
+            left, width = 4, 24
+            floors = self.floor[base + left // COLUMN:base + (left + width) // COLUMN]
+            top = min(floors) - 2
+            template = STRUCTURES[(number // STRUCTURE_INTERVAL) % len(STRUCTURES)]
+            parts = ((left, top, width, max(floors) - top),) + tuple(
+                (x, top + y, w, h) for x, y, w, h in template
+            )
+        self.structures[number % TILES] = parts
         self.paint(number)
 
     def paint(self, number):
@@ -160,6 +190,9 @@ class Terrain:
             if depth > 9 and not self.ceiling[base + index]:
                 for _ in range(depth // 8):
                     tile.put(index * COLUMN + random.randint(0, 3), floor + random.randint(4, depth - 2))
+        tile.pen = ground
+        for part in self.structures[number % TILES]:
+            tile.rectangle(*part)
 
     def draw(self):
         number = int(self.camera) // TILE_W
@@ -183,6 +216,14 @@ class Terrain:
             ceiling = self.ceiling[slot]
             if ceiling and top < ceiling and bottom > SLAB:
                 return True
+        # Match the integer camera offset used to blit the tiles.
+        left = int(self.camera) + x0
+        right = int(self.camera) + x1
+        for number in range(int(left // TILE_W), int(right // TILE_W) + 1):
+            tile_x = number * TILE_W
+            for x, y, w, h in self.structures[number % TILES]:
+                if left < tile_x + x + w and right >= tile_x + x and top < y + h and bottom > y:
+                    return True
         return False
 
     def beam_end(self, x, y):

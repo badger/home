@@ -46,6 +46,10 @@ Satellites always take one.
 From level 4, Killer Satellites arrive without warning. After level 16 the
 colors repeat and the game continues.
 
+Water towers, observatories, relay masts, and panel arrays dot the ridges in
+the current ground color. Like the terrain, they block lasers, cannot be
+destroyed, and will wreck your ship on contact.
+
 ## Fuel, heat and ships
 
 - Below 30% fuel, two refueling tunnels appear. Fly into either one and your
