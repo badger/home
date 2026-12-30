@@ -23,7 +23,7 @@ def towards(value, target, step):
 
 
 class Foe:
-    def __init__(self, kind, sprite, level, ship_y):
+    def __init__(self, kind, sprite, level):
         self.kind = kind
         self.sprite = sprite
         self.w = sprite.width
@@ -33,6 +33,7 @@ class Foe:
         self.hits = 2 if level >= 2 and kind != SATELLITE else 1
         self.visible = True
         self.returning = False
+        self.swing = 0
         self.cooldown = random.uniform(0.7, 1.3)
         self.offset = 0.0
         self.x = float(RIGHT)
@@ -41,47 +42,42 @@ class Foe:
         if kind == SAUCER:
             self.x = float(-self.w)
             self.vx = 135.0 + self.level * 5
-            self.y = ship_y + random.randint(-45, 45)
-        elif kind in (DART, SATELLITE):
-            self.y = ship_y + random.randint(-30, 30)
 
     def update(self, dt, ship, bottom, shots):
+        """Armed ships chase the player; the rest hold their own course."""
         self.age += dt
-        aim = ship.y + ship.h / 2 - self.h / 2
         level = self.level
         kind = self.kind
 
         if kind == SWOOPER:
             self.vx = -min(260, 62 + level * 5 + self.age * (9 + level))
             self.y += math.sin(self.age * 2.6) * 55 * dt
-            self.y = towards(self.y, aim, 12 * dt)
         elif kind == DART:
             self.vx = -min(310, 85 + level * 5 + self.age * (15 + level))
-            self.y = towards(self.y, aim, (16 + level) * dt)
         elif kind == SATELLITE:
             self.vx = -(120 + level * 5)
-            self.y = towards(self.y, aim, (34 + level * 2) * dt)
         elif kind == SAUCER:
             if not self.returning and self.x > 236:
                 self.returning = True
+                # Turn towards the open side of the sky to come back at a new height.
+                self.swing = 1 if self.y + self.h / 2 < (SKY_TOP + bottom) / 2 else -1
             if self.returning:
+                if self.vx >= 0:
+                    self.y += 70 * dt * self.swing
                 self.vx = max(-(165 + level * 5), self.vx - 430 * dt)
-                if self.vx < 0:
-                    self.y = towards(self.y, aim, 26 * dt)
-                else:
-                    self.y += 70 * dt * (1 if aim > self.y else -1)
             self.y += math.sin(self.age * 5) * 24 * dt
         else:
-            self.cruise(dt, ship, aim, shots)
+            self.cruise(dt, ship, shots)
 
         self.x += self.vx * dt
         self.y = max(SKY_TOP, min(bottom - self.h, self.y))
         if self.x < -self.w - 4 and self.vx < 0:
             self.x = float(RIGHT)
-            spread = 20 if kind in (DART, SATELLITE) else 55
-            self.y = aim + random.randint(-spread, spread)
+            if kind in ARMED:
+                self.y = ship.y + ship.h / 2 - self.h / 2 + random.randint(-55, 55)
 
-    def cruise(self, dt, ship, aim, shots):
+    def cruise(self, dt, ship, shots):
+        aim = ship.y + ship.h / 2 - self.h / 2
         kind = self.kind
         level = self.level
         if self.x > 262:

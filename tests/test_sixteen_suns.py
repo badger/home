@@ -193,6 +193,34 @@ class SixteenSunsTests(unittest.TestCase):
                 seen.add(tuple((x, w, h) for x, _, w, h in parts[1:]))
         self.assertEqual(len(seen), 4)
 
+    def test_unarmed_enemies_ignore_the_player_and_keep_their_height_when_wrapping(self):
+        game, foes = self.game, self.foes
+
+        def flight(kind, ship_y):
+            game.foes.clear()
+            game.tint = 0
+            foes.random.seed(7)
+            game.spawn(kind)
+            foe = game.foes[0]
+            game.ship.y = ship_y
+            path, wraps = [], 0
+            for _ in range(400):
+                before = foe.x, foe.y
+                foe.update(DT, game.ship, foes.SKY_BOTTOM, game.shots)
+                path.append((foe.x, foe.y))
+                if foe.x == foes.RIGHT and before[0] < 0:
+                    wraps += 1
+                    self.assertLess(abs(foe.y - before[1]), 55 * DT + 0.01)
+            self.assertGreater(wraps, 1)
+            return path
+
+        for kind in (foes.SWOOPER, foes.DART, foes.SAUCER, foes.SATELLITE):
+            with self.subTest(kind=kind):
+                self.assertEqual(flight(kind, 5.0), flight(kind, 145.0))
+        self.assertEqual(len({y for _, y in flight(foes.DART, 5.0)}), 1)
+        heights = [y for _, y in flight(foes.SWOOPER, 5.0)]
+        self.assertGreater(max(heights) - min(heights), 30)
+
     def test_ram_costs_a_ship_without_destroying_the_enemy_for_points(self):
         game = self.game
         game.level = 2

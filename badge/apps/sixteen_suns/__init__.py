@@ -276,7 +276,7 @@ class Game:
         else:
             sprite = FOE_SPRITES[kind][self.tint % len(FOE_PENS)]
             self.tint += 1
-        self.foes.append(foes.Foe(kind, sprite, self.level, self.ship.y))
+        self.foes.append(foes.Foe(kind, sprite, self.level))
 
     def wave_foes(self):
         return sum(1 for foe in self.foes if foe.kind != foes.SATELLITE)
