@@ -96,6 +96,27 @@ class SixteenSunsTests(unittest.TestCase):
         later_first, later_backup = self.offer_tunnels()
         self.assertEqual((later_first.kind, later_backup.kind), (1, 1))
 
+    def test_enemies_and_rocks_stay_above_closed_tunnels(self):
+        game, foes = self.game, self.foes
+        first, backup = self.offer_tunnels()
+        self.fly_to(first.end + 16, through=first)
+        self.assertFalse(backup.available)
+        roof = self.terrain.TOP + self.terrain.SLAB
+        game.tint = 0
+        game.ship.y = 150
+        sprite = self.app.rock_sprites[0][0]
+        while backup.end > game.land.camera + 10:  # Stop before the last scroll clears it.
+            game.foes.clear()
+            for kind in range(foes.SATELLITE + 1):
+                game.spawn(kind)
+                game.foes[-1].x = 160.0
+                game.foes[-1].y = 150.0
+            game.rocks = [[160.0, 150.0, -70, 12, sprite, None]]
+            game.drift(DT)
+            for foe in game.foes:
+                self.assertLessEqual(foe.y + foe.h, roof)
+            self.assertLessEqual(game.rocks[0][1] + sprite.height, roof)
+
     def test_overflying_first_tunnel_leaves_backup_usable(self):
         first, backup = self.offer_tunnels()
         self.fly_to(first.end + 16)

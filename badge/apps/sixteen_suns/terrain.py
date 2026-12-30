@@ -112,9 +112,12 @@ class Terrain:
             if tunnel is not keep:
                 tunnel.available = False
 
-    def tunnel_near(self):
+    def tunnel_near(self, include_closed=False):
+        """Closed tunnels no longer refuel the ship, but they are still solid."""
         for tunnel in self.tunnels:
-            if tunnel.available and tunnel.start - self.camera < screen.width + 50 and tunnel.end > self.camera:
+            if not (tunnel.available or include_closed):
+                continue
+            if tunnel.start - self.camera < screen.width + 50 and tunnel.end > self.camera:
                 return True
         return False
 

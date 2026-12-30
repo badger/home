@@ -534,7 +534,7 @@ class Game:
             star[0] -= star[2] * dt
             if star[0] < 0:
                 star[0] += 320
-        bottom = foes.TUNNEL_BOTTOM if self.land.tunnel_near() else foes.SKY_BOTTOM
+        bottom = foes.TUNNEL_BOTTOM if self.land.tunnel_near(include_closed=True) else foes.SKY_BOTTOM
         for foe in self.foes:
             foe.update(dt, self.ship, bottom, self.shots)
         for shot in self.shots:
