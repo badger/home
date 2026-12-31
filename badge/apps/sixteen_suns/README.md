@@ -15,17 +15,24 @@ screen stays locked in this orientation.
 | --- | --- |
 | Direction pad (touch) | Fly |
 | Far right pad (Back) | Fire; start the game |
-| Second pad from the direction pad (Menu) | Pause |
+| First small pad from the direction pad (Menu) | Pause |
+| Second small pad, right of Pause (Home touch pad) | Reset |
 | Three buttons on the top edge | Lift 1, 2 and 3, left to right |
 | Home button (not the touch pad) | Quit |
 
 Lift sets how fast the ship climbs and dives. Lift 3 is the most responsive;
 lower settings give finer control in tunnels.
 
+Press Reset once during a run to pause and show the confirmation. Press Reset
+again to start over at level 1, or press Fire to resume the current run without
+shooting. The top score is kept when you restart.
+
 In the Badge Simulator press **Rotate** first, then use K to fire, U to pause,
 and Enter, Right and Left for lift 1, 2 and 3. Its W/A/S/D keys follow the
 unrotated badge, so they are reversed here: S climbs, W dives, A flies right
-and D flies left.
+and D flies left. The simulator draws the two small pads in the opposite order
+and treats the Home touch pad as the Home button, which restarts the app, so
+Reset can only be tried on a real badge.
 
 ## Each level
 

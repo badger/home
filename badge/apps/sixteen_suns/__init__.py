@@ -27,6 +27,8 @@ STATE_KEY = "sixteen_suns"
 LIFT_BUTTONS = ((BUTTON_SELECT, 1), (BUTTON_RIGHT, 2), (BUTTON_LEFT, 3))
 FIRE = BUTTON_BACK
 PAUSE = BUTTON_MENU
+# The Home touch pad, read through badge.pad; the physical Home button still quits.
+RESET = BUTTON_HOME
 
 BLACK = color.rgb(0, 0, 0)
 WHITE = color.rgb(240, 240, 240)
@@ -199,7 +201,6 @@ class Game:
         self.hud = Hud()
         self.stars = [[random.uniform(0, 320), random.randint(2, 180), random.choice((5, 9, 14)),
                        random.choice(STAR_PENS)] for _ in range(38)]
-        self.light = 0.0
         self.light_shown = 0.0
         self.clock = 0.0
         self.restart()
@@ -212,6 +213,9 @@ class Game:
         self.level = 1
         self.tunnels_done = 0
         self.paused = False
+        self.reset_pending = False
+        self.fire_needs_release = False
+        self.light = 0.0
         self.message = ""
         self.message_pen = WHITE
         self.message_time = 0.0
@@ -454,7 +458,8 @@ class Game:
         ship.move(dt, pad.held(BUTTON_RIGHT) - pad.held(BUTTON_LEFT),
                   pad.held(BUTTON_DOWN) - pad.held(BUTTON_UP))
         self.shield = max(0.0, self.shield - dt)
-        if self.fire_wait <= 0 and (pad.held(FIRE) or pad.pressed(FIRE)):
+        if (not self.fire_needs_release and self.fire_wait <= 0
+                and (pad.held(FIRE) or pad.pressed(FIRE))):
             self.shoot()
             if self.phase != PLAY:
                 return
@@ -550,10 +555,24 @@ class Game:
     def update(self):
         dt = min(badge.ticks_delta, 50) / 1000
         pad = badge.pad
-        self.clock += dt
-        if self.phase == PLAY and pad.pressed(PAUSE):
+        if self.fire_needs_release and not (pad.held(FIRE) or pad.pressed(FIRE)):
+            self.fire_needs_release = False
+        if self.reset_pending:
+            if pad.pressed(RESET):
+                save_top(self.score)
+                self.restart()
+                self.phase = PLAY
+            elif pad.pressed(FIRE):
+                self.reset_pending = False
+                self.paused = False
+                self.fire_needs_release = True
+        elif self.phase in (PLAY, DYING) and pad.pressed(RESET):
+            self.reset_pending = True
+        elif self.phase == PLAY and pad.pressed(PAUSE):
             self.paused = not self.paused
-        if not self.paused:
+        if not self.reset_pending:
+            self.clock += dt
+        if not (self.paused or self.reset_pending):
             self.light = max(0.0, self.light - dt * 1.3)
             self.message_time -= dt
             # The beam outlives a crash so a kill on the fatal frame is still visible.
@@ -606,7 +625,12 @@ class Game:
             screen.pen = spark[5]
             screen.rectangle(int(spark[0]), int(spark[1]), 2, 2)
         self.hud.draw(self)
-        if self.paused:
+        if self.reset_pending:
+            screen.pen = BLACK
+            screen.rectangle(0, 72, screen.width, 52)
+            centred("Press reset again to restart", 77, YELLOW)
+            centred("the game, press fire to resume", 101, WHITE)
+        elif self.paused:
             centred("PAUSED", 84, YELLOW, TITLE_FONT)
         elif self.phase == OVER:
             centred("GAME OVER", 52, RED, TITLE_FONT)
@@ -676,7 +700,8 @@ class Game:
             ("D-PAD", "FLY"),
             ("TOP BUTTONS", "LIFT 1  2  3"),
             ("FAR RIGHT PAD", "FIRE"),
-            ("2ND SMALL PAD", "PAUSE"),
+            ("1ST SMALL PAD", "PAUSE"),
+            ("2ND SMALL PAD", "RESET"),
         )):
             y = 80 + row * 14
             screen.pen = CYAN
@@ -684,7 +709,7 @@ class Game:
             screen.pen = WHITE
             screen.text(use, 178, y)
         if int(self.clock * 2) % 2:
-            centred("PRESS FIRE TO START", 142, GREEN)
+            centred("PRESS FIRE TO START", 156, GREEN)
         screen.pen = BLACK
         screen.rectangle(0, HUD_Y, 320, HUD_H)
         centred("TOP %06d" % saved["top"], HUD_Y + 8, WHITE)
