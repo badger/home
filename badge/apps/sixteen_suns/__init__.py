@@ -84,21 +84,22 @@ ship_sprite = sprites.bitmap(sprites.SHIP, GREEN, WHITE)
 hot_ship_sprite = sprites.bitmap(sprites.SHIP, GREEN, WHITE, outline=RED)
 ship_icon = sprites.bitmap(sprites.SHIP_SMALL, CYAN)
 rock_sprites = [[sprites.bitmap(rows, pen, fill=BLACK) for rows in sprites.ROCKS] for pen in ROCK_PENS]
-swoopers, cruisers, darts, saucers, satellites = (
+swoopers, trackers, darts, strikers, saucers, cruisers, satellites = (
     [sprites.bitmap(rows, pen, BLACK) for pen in FOE_PENS]
-    for rows in (sprites.SWOOPER, sprites.CRUISER, sprites.DART, sprites.SAUCER, sprites.SATELLITE)
+    for rows in (sprites.SWOOPER, sprites.TRACKER, sprites.DART, sprites.STRIKER, sprites.SAUCER,
+                 sprites.CRUISER, sprites.SATELLITE)
 )
-FOE_SPRITES = (swoopers, cruisers, darts, cruisers, saucers, cruisers, satellites)
-damaged_swooper, damaged_cruiser, damaged_dart, damaged_saucer = (
+FOE_SPRITES = (swoopers, trackers, darts, strikers, saucers, cruisers, satellites)
+damaged_swooper, damaged_tracker, damaged_dart, damaged_striker, damaged_saucer = (
     sprites.bitmap(rows, DAMAGED, BLACK)
-    for rows in (sprites.SWOOPER, sprites.CRUISER, sprites.DART, sprites.SAUCER)
+    for rows in (sprites.SWOOPER, sprites.TRACKER, sprites.DART, sprites.STRIKER, sprites.SAUCER)
 )
 # Stalkers and satellites are missing: one turns invisible, the other takes a single hit.
 DAMAGED_SPRITES = {
     foes.SWOOPER: damaged_swooper,
-    foes.TRACKER: damaged_cruiser,
+    foes.TRACKER: damaged_tracker,
     foes.DART: damaged_dart,
-    foes.STRIKER: damaged_cruiser,
+    foes.STRIKER: damaged_striker,
     foes.SAUCER: damaged_saucer,
 }
 STAR_PENS = (WHITE, GREY, RED, GREEN, BLUE, MAGENTA, YELLOW, CYAN)
