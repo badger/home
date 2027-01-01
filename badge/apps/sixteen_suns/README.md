@@ -40,14 +40,14 @@ Every enemy in a wave has its own color. From level 2 every enemy ship takes two
 hits: the first turns it magenta and the second destroys it. Asteroids and Killer
 Satellites always take one.
 
-Swoopers, Darts, Saucers and Killer Satellites hold their own course instead of
+Swoopers, Darts, Bladewings and Killer Satellites hold their own course instead of
 chasing you, and any that leave on the left return on the right at the same height.
 
 1. Swoopers (5): bob up and down, speeding up until destroyed.
 2. Trackers (4): fire twin lasers.
 3. Darts (5): thin and fast, speeding up until destroyed.
 4. Strikers (4): aim ahead of you and fire a single fast laser.
-5. Saucers (6): arrive from behind, then swing back.
+5. Bladewings (6): arrive from behind, then swing back.
 6. Stalkers (4): fire photon clusters. From level 2 the first hit makes them
    invisible instead of magenta.
 7. Asteroid belt: rocks in every enemy color plus magenta. Lasts longer on each

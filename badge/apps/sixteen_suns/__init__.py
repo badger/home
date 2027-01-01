@@ -84,12 +84,12 @@ ship_sprite = sprites.bitmap(sprites.SHIP, GREEN, WHITE)
 hot_ship_sprite = sprites.bitmap(sprites.SHIP, GREEN, WHITE, outline=RED)
 ship_icon = sprites.bitmap(sprites.SHIP_SMALL, CYAN)
 rock_sprites = [[sprites.bitmap(rows, pen, fill=BLACK) for rows in sprites.ROCKS] for pen in ROCK_PENS]
-swoopers, trackers, darts, strikers, saucers, cruisers, satellites = (
+swoopers, trackers, darts, strikers, saucers, stalkers, satellites = (
     [sprites.bitmap(rows, pen, BLACK) for pen in FOE_PENS]
     for rows in (sprites.SWOOPER, sprites.TRACKER, sprites.DART, sprites.STRIKER, sprites.SAUCER,
-                 sprites.CRUISER, sprites.SATELLITE)
+                 sprites.STALKER, sprites.SATELLITE)
 )
-FOE_SPRITES = (swoopers, trackers, darts, strikers, saucers, cruisers, satellites)
+FOE_SPRITES = (swoopers, trackers, darts, strikers, saucers, stalkers, satellites)
 damaged_swooper, damaged_tracker, damaged_dart, damaged_striker, damaged_saucer = (
     sprites.bitmap(rows, DAMAGED, BLACK)
     for rows in (sprites.SWOOPER, sprites.TRACKER, sprites.DART, sprites.STRIKER, sprites.SAUCER)
