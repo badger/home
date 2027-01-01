@@ -72,6 +72,7 @@ REFUEL_RATE = 0.25
 LOW_FUEL = 0.3
 FIRE_MS = 170
 BEAM_MS = 110
+HEAT_PER_SHOT = 5.88
 HEAT_COOLING = 15
 HOT = 70
 ASTEROIDS = 6
@@ -398,7 +399,7 @@ class Game:
 
     def shoot(self):
         ship = self.ship
-        self.heat += 5.5 + min(self.level, 16) * 0.38
+        self.heat += HEAT_PER_SHOT
         self.fire_wait = FIRE_MS / 1000
         if self.heat >= 100:
             self.crash("LASER OVERHEATED")

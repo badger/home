@@ -71,9 +71,9 @@ destroyed, and will wreck your ship on contact.
 - When two tunnels appear, refueling in the first leaves the second as
   terrain, with no fuel stop or points. Miss all available tunnels and
   you'll run out of fuel.
-- Every shot heats the laser, more so on later levels. When the heat gauge
-  turns red, the ship's outline flashes red until the laser cools. At full
-  heat your ship explodes.
+- Every shot heats the laser by the same amount on every level. When the heat
+  gauge turns red, the ship's outline flashes red until the laser cools. At
+  full heat your ship explodes.
 - Ramming an enemy costs you a ship without destroying the enemy or earning
   points.
 - You start with five ships and earn another at 5,000 points, at 15,000, and
