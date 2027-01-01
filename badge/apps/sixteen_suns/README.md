@@ -37,10 +37,10 @@ Reset can only be tried on a real badge.
 ## Each level
 
 Every enemy in a wave has its own color. From level 2 every enemy ship takes two
-hits: the first turns it magenta and the second destroys it. Asteroids and Killer
-Satellites always take one.
+hits: the first turns it magenta and the second destroys it. Asteroids and Sentinels
+always take one.
 
-Swoopers, Darts, Bladewings and Killer Satellites hold their own course instead of
+Swoopers, Darts, Bladewings and Sentinels hold their own course instead of
 chasing you, and any that leave on the left return on the right at the same height.
 
 1. Swoopers (5): bob up and down, speeding up until destroyed.
@@ -53,7 +53,7 @@ chasing you, and any that leave on the left return on the right at the same heig
 7. Asteroid belt: rocks in every enemy color plus magenta. Lasts longer on each
    level.
 
-From level 4, Killer Satellites arrive without warning. After level 16 the
+From level 4, Sentinels arrive without warning. After level 16 the
 colors repeat and the game continues.
 
 Water towers, observatories, relay masts, and panel arrays dot the ridges in
